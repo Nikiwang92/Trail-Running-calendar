@@ -1,0 +1,64 @@
+/* ═══════════════════════════════════════════════════════════
+   结构底线：只放"功能必需"与"主题漏写时不至于裸奔"的规则。
+   不含任何设计语言——版式全部由 <slug>.css 各自建立。
+   ═══════════════════════════════════════════════════════════ */
+
+:root {
+    /* 卡片里「查看详情 →」由 JS 内联写成 var(--red)，必须保留这些别名 */
+    --c1: #2563eb;
+    --c2: #0d9488;
+    --c3: #f59e0b;
+    --red: var(--c1);
+    --blue: var(--c2);
+    --yellow: var(--c3);
+    --white: var(--card-bg, #fff);
+    --shadow-sm: var(--shadow-1, none);
+    --shadow-md: var(--shadow-2, none);
+    --shadow-lg: var(--shadow-3, none);
+
+    --font: system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    --bg: #ffffff;
+    --fg: #1b1b1b;
+    --container-w: 1240px;
+    --container-pad: 26px 22px;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--fg);
+    line-height: 1.6;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+}
+
+button, input { font: inherit; color: inherit; }
+a { color: inherit; }
+svg { display: block; }
+
+.container {
+    max-width: var(--container-w);
+    margin: 0 auto;
+    padding: var(--container-pad);
+}
+
+/* —— 功能钩子：这几条缺了功能会坏 —— */
+.filter-panel.collapsed { display: none; }
+.no-results { display: none; }
+.visit-stats[hidden] { display: none; }
+.race-card { position: relative; }
+
+@media (max-width: 768px) { html { font-size: 87.5%; } }
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}

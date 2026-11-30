@@ -1,0 +1,2562 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>全国山地越野赛事日历</title>
+    <style>
+/* ── 结构底线 ── */
+/* ═══════════════════════════════════════════════════════════
+   结构底线：只放"功能必需"与"主题漏写时不至于裸奔"的规则。
+   不含任何设计语言——版式全部由 <slug>.css 各自建立。
+   ═══════════════════════════════════════════════════════════ */
+
+:root {
+    /* 卡片里「查看详情 →」由 JS 内联写成 var(--red)，必须保留这些别名 */
+    --c1: #2563eb;
+    --c2: #0d9488;
+    --c3: #f59e0b;
+    --red: var(--c1);
+    --blue: var(--c2);
+    --yellow: var(--c3);
+    --white: var(--card-bg, #fff);
+    --shadow-sm: var(--shadow-1, none);
+    --shadow-md: var(--shadow-2, none);
+    --shadow-lg: var(--shadow-3, none);
+
+    --font: system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    --bg: #ffffff;
+    --fg: #1b1b1b;
+    --container-w: 1240px;
+    --container-pad: 26px 22px;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--fg);
+    line-height: 1.6;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+}
+
+button, input { font: inherit; color: inherit; }
+a { color: inherit; }
+svg { display: block; }
+
+.container {
+    max-width: var(--container-w);
+    margin: 0 auto;
+    padding: var(--container-pad);
+}
+
+/* —— 功能钩子：这几条缺了功能会坏 —— */
+.filter-panel.collapsed { display: none; }
+.no-results { display: none; }
+.visit-stats[hidden] { display: none; }
+.race-card { position: relative; }
+
+@media (max-width: 768px) { html { font-size: 87.5%; } }
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   像素高山 · Pixel Alpine
+   换代自「像素动漫」：同一套 JRPG 骨架，换山野配色与首屏场景。
+   · 首屏 = 高原清晨：分层天空 / 太阳 / 云 / 远山 / 近山（雪顶）/ 草甸与
+     松树，越野跑者沿草甸从左跑到右（吃豆人与终点拱门已移除）；
+   · 正文 = 游戏 HUD：左侧米黄「菜单面板」，右侧是「任务日志」；
+   · 每条赛事 = 一扇像素窗口：木色标题栏（日期）+ 米黄窗体。
+   全程零圆角、零渐变、零模糊、75ms linear —— 像素风不允许"顺滑"。
+   调色板对齐参考稿：木色 UI + 天蓝 / 草绿 / 沙金。
+   ══════════════════════════════════════════════════════════════════ */
+
+:root {
+    --font: ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'Courier New',
+            'PingFang SC', 'Microsoft YaHei', monospace;
+    --bg: #f6ecd8;
+    --fg: #3b2415;
+    --ink-2: #6d4c33;
+    --ink-3: #9a7a5c;
+
+    --c1: #4a9fd8;
+    --c2: #4a8c50;
+    --c3: #d8a80e;
+    --card-bg: #fbf3e3;
+    --ok: #2f8f52;
+
+    /* 木色：标题栏 / 月份横幅 / 卡片栏 / 页脚 */
+    --bark: #8a5a33;
+    --bark-dark: #3b2415;
+    --bark-deep: #2a1a0f;
+    --bark-mid: #b07a45;
+    /* 菜单面板：米黄纸面 */
+    --panel-bg: #fdf8ec;
+    /* 天蓝 / 太阳 / 草甸 / 果实红 */
+    --sky: #4a9fd8;
+    --sun: #ffd75e;
+    --meadow: #4a8c50;
+    --berry: #e14b4b;
+    --cream: #fff8e8;
+
+    --shadow-1: 3px 3px 0 var(--bark-dark);
+    --shadow-2: 5px 5px 0 var(--bark-dark);
+    --shadow-3: 7px 7px 0 var(--sky);
+
+    --radius: 0;
+    --container-w: 100%;
+    /* 左右留白：随视口增长，宽屏下不贴边 */
+    --edge: clamp(56px, 6vw, 220px);
+    --container-pad: 34px var(--edge) 64px;
+    /* 像素方块统一高度：标签 / 组别 / 按钮 / 月份徽标共用一条基线 */
+    --box-h: 26px;
+    --card-gap: 26px;
+    --step: 75ms linear;
+}
+
+/* 纸面：米黄沙地 + 8px 像素网格（硬边 1px 线，不是渐变） */
+body {
+    background-color: var(--bg);
+    background-image:
+        linear-gradient(rgba(59, 36, 21, 0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(59, 36, 21, 0.05) 1px, transparent 1px);
+    background-size: 8px 8px, 8px 8px;
+    background-attachment: fixed;
+    color: var(--fg);
+}
+
+/* 主滚动条像素化。只用 -webkit- 伪元素：Chrome/Edge 一旦看到标准的
+   scrollbar-width / scrollbar-color 就会忽略 ::-webkit-scrollbar，
+   所以这里不写那两个属性，Firefox 退回系统样式即可 */
+html::-webkit-scrollbar { width: 12px; height: 12px; }
+html::-webkit-scrollbar-track {
+    background: #e6d8bd;
+    border-left: 2px solid #cdb894;
+}
+html::-webkit-scrollbar-thumb {
+    /* 硬边格子：不给圆角，外加一圈深紫描边 + 内嵌蓝线，像一节一节的像素块 */
+    background: var(--bark);
+    border: 2px solid var(--bark-dark);
+    border-radius: 0;
+    box-shadow: inset 0 0 0 2px var(--sky);
+}
+html::-webkit-scrollbar-thumb:hover { background: var(--sky); }
+html::-webkit-scrollbar-corner { background: #e6d8bd; }
+
+/* 选中文字：亮黄块 + 深紫字，跟标签同一套配色 */
+::selection { background: var(--sun); color: var(--bark-dark); }
+::-moz-selection { background: var(--sun); color: var(--bark-dark); }
+
+/* 键盘焦点：默认 outline 是圆角蓝色光晕，换成硬边虚线框 */
+:focus-visible {
+    outline: 3px dashed var(--sun);
+    outline-offset: 2px;
+}
+/* 搜索框已有自己的 focus 样式（实线金边），不再叠虚线 */
+.search-box:focus-visible { outline: none; }
+
+/* ── 首屏：高原清晨 ─────────────────────────────────────────── */
+/* 场景层（自上而下）：天空扫描线 / 太阳 / 云 ×3 / 雪顶近山 / 远山 /
+   草甸松树 / 天空色带。全部是 url() 包住的像素 SVG（crispEdges，零渐变）。 */
+.hero {
+    position: relative;
+    width: 100%;
+    margin: 0;
+    padding: 14px var(--edge) 72px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    row-gap: 0;
+    align-items: end;
+    overflow: hidden;
+    isolation: isolate;
+    color: var(--cream);
+    background-color: var(--sky);
+    background-image:
+        /* 扫描线：每 16px 一条 2px 亮线，像素 CRT 质感 */
+        repeating-linear-gradient(
+            to bottom,
+            rgba(255, 255, 255, 0.20) 0 2px,
+            rgba(255, 255, 255, 0) 2px 16px
+        ),
+        url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='128' height='128' shape-rendering='crispEdges'><rect x='56' y='0' width='16' height='16' fill='%23ffe08a'/><rect x='56' y='112' width='16' height='16' fill='%23ffe08a'/><rect x='0' y='56' width='16' height='16' fill='%23ffe08a'/><rect x='112' y='56' width='16' height='16' fill='%23ffe08a'/><rect x='48' y='24' width='32' height='8' fill='%23ffd75e'/><rect x='40' y='32' width='48' height='8' fill='%23ffd75e'/><rect x='32' y='40' width='64' height='8' fill='%23ffd75e'/><rect x='24' y='48' width='80' height='8' fill='%23ffd75e'/><rect x='24' y='56' width='80' height='8' fill='%23ffd75e'/><rect x='24' y='64' width='80' height='8' fill='%23ffd75e'/><rect x='24' y='72' width='80' height='8' fill='%23ffd75e'/><rect x='32' y='80' width='64' height='8' fill='%23ffd75e'/><rect x='40' y='88' width='48' height='8' fill='%23ffd75e'/><rect x='48' y='96' width='32' height='8' fill='%23ffd75e'/><rect x='40' y='48' width='16' height='8' fill='%23fff3c4'/><rect x='40' y='56' width='24' height='8' fill='%23fff3c4'/><rect x='40' y='64' width='16' height='8' fill='%23fff3c4'/></svg>"),
+        url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='112' height='32' shape-rendering='crispEdges'><rect x='32' y='0' width='32' height='8' fill='%23ffffff'/><rect x='24' y='8' width='56' height='8' fill='%23ffffff'/><rect x='8' y='16' width='96' height='8' fill='%23ffffff'/><rect x='8' y='24' width='96' height='8' fill='%23d8ebf9'/></svg>"),
+        url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='112' height='32' shape-rendering='crispEdges'><rect x='32' y='0' width='32' height='8' fill='%23ffffff'/><rect x='24' y='8' width='56' height='8' fill='%23ffffff'/><rect x='8' y='16' width='96' height='8' fill='%23ffffff'/><rect x='8' y='24' width='96' height='8' fill='%23d8ebf9'/></svg>"),
+        url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='112' height='32' shape-rendering='crispEdges'><rect x='32' y='0' width='32' height='8' fill='%23ffffff'/><rect x='24' y='8' width='56' height='8' fill='%23ffffff'/><rect x='8' y='16' width='96' height='8' fill='%23ffffff'/><rect x='8' y='24' width='96' height='8' fill='%23d8ebf9'/></svg>"),
+        url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='256' height='96' shape-rendering='crispEdges'><rect x='0' y='88' width='256' height='8' fill='%235c9a52'/><rect x='44' y='80' width='8' height='8' fill='%235c9a52'/><rect x='52' y='80' width='8' height='8' fill='%2343764a'/><rect x='36' y='72' width='16' height='8' fill='%235c9a52'/><rect x='52' y='72' width='16' height='8' fill='%2343764a'/><rect x='28' y='64' width='24' height='8' fill='%235c9a52'/><rect x='52' y='64' width='24' height='8' fill='%2343764a'/><rect x='20' y='56' width='32' height='8' fill='%235c9a52'/><rect x='52' y='56' width='32' height='8' fill='%2343764a'/><rect x='12' y='48' width='40' height='8' fill='%235c9a52'/><rect x='52' y='48' width='40' height='8' fill='%2343764a'/><rect x='4' y='40' width='48' height='8' fill='%235c9a52'/><rect x='52' y='40' width='48' height='8' fill='%2343764a'/><rect x='-4' y='32' width='56' height='8' fill='%235c9a52'/><rect x='52' y='32' width='56' height='8' fill='%2343764a'/><rect x='-12' y='24' width='64' height='8' fill='%235c9a52'/><rect x='52' y='24' width='64' height='8' fill='%2343764a'/><rect x='-20' y='16' width='72' height='8' fill='%23f4f9ff'/><rect x='52' y='16' width='72' height='8' fill='%23c2d9ef'/><rect x='-28' y='8' width='80' height='8' fill='%23f4f9ff'/><rect x='52' y='8' width='80' height='8' fill='%23c2d9ef'/><rect x='-36' y='0' width='88' height='8' fill='%23f4f9ff'/><rect x='52' y='0' width='88' height='8' fill='%23c2d9ef'/><rect x='160' y='80' width='8' height='8' fill='%235c9a52'/><rect x='168' y='80' width='8' height='8' fill='%2343764a'/><rect x='152' y='72' width='16' height='8' fill='%235c9a52'/><rect x='168' y='72' width='16' height='8' fill='%2343764a'/><rect x='144' y='64' width='24' height='8' fill='%235c9a52'/><rect x='168' y='64' width='24' height='8' fill='%2343764a'/><rect x='136' y='56' width='32' height='8' fill='%235c9a52'/><rect x='168' y='56' width='32' height='8' fill='%2343764a'/><rect x='128' y='48' width='40' height='8' fill='%235c9a52'/><rect x='168' y='48' width='40' height='8' fill='%2343764a'/><rect x='120' y='40' width='48' height='8' fill='%235c9a52'/><rect x='168' y='40' width='48' height='8' fill='%2343764a'/><rect x='112' y='32' width='56' height='8' fill='%23f4f9ff'/><rect x='168' y='32' width='56' height='8' fill='%23c2d9ef'/><rect x='104' y='24' width='64' height='8' fill='%23f4f9ff'/><rect x='168' y='24' width='64' height='8' fill='%23c2d9ef'/><rect x='96' y='16' width='72' height='8' fill='%23f4f9ff'/><rect x='168' y='16' width='72' height='8' fill='%23c2d9ef'/></svg>"),
+        url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='320' height='80' shape-rendering='crispEdges'><rect x='0' y='72' width='320' height='8' fill='%238fadcc'/><rect x='52' y='64' width='8' height='8' fill='%238fadcc'/><rect x='60' y='64' width='8' height='8' fill='%237895b7'/><rect x='44' y='56' width='16' height='8' fill='%238fadcc'/><rect x='60' y='56' width='16' height='8' fill='%237895b7'/><rect x='36' y='48' width='24' height='8' fill='%238fadcc'/><rect x='60' y='48' width='24' height='8' fill='%237895b7'/><rect x='28' y='40' width='32' height='8' fill='%238fadcc'/><rect x='60' y='40' width='32' height='8' fill='%237895b7'/><rect x='20' y='32' width='40' height='8' fill='%238fadcc'/><rect x='60' y='32' width='40' height='8' fill='%237895b7'/><rect x='12' y='24' width='48' height='8' fill='%238fadcc'/><rect x='60' y='24' width='48' height='8' fill='%237895b7'/><rect x='4' y='16' width='56' height='8' fill='%238fadcc'/><rect x='60' y='16' width='56' height='8' fill='%237895b7'/><rect x='-4' y='8' width='64' height='8' fill='%238fadcc'/><rect x='60' y='8' width='64' height='8' fill='%237895b7'/><rect x='182' y='64' width='8' height='8' fill='%238fadcc'/><rect x='190' y='64' width='8' height='8' fill='%237895b7'/><rect x='174' y='56' width='16' height='8' fill='%238fadcc'/><rect x='190' y='56' width='16' height='8' fill='%237895b7'/><rect x='166' y='48' width='24' height='8' fill='%238fadcc'/><rect x='190' y='48' width='24' height='8' fill='%237895b7'/><rect x='158' y='40' width='32' height='8' fill='%238fadcc'/><rect x='190' y='40' width='32' height='8' fill='%237895b7'/><rect x='150' y='32' width='40' height='8' fill='%238fadcc'/><rect x='190' y='32' width='40' height='8' fill='%237895b7'/><rect x='142' y='24' width='48' height='8' fill='%238fadcc'/><rect x='190' y='24' width='48' height='8' fill='%237895b7'/><rect x='264' y='64' width='8' height='8' fill='%238fadcc'/><rect x='272' y='64' width='8' height='8' fill='%237895b7'/><rect x='256' y='56' width='16' height='8' fill='%238fadcc'/><rect x='272' y='56' width='16' height='8' fill='%237895b7'/><rect x='248' y='48' width='24' height='8' fill='%238fadcc'/><rect x='272' y='48' width='24' height='8' fill='%237895b7'/><rect x='240' y='40' width='32' height='8' fill='%238fadcc'/><rect x='272' y='40' width='32' height='8' fill='%237895b7'/><rect x='232' y='32' width='40' height='8' fill='%238fadcc'/><rect x='272' y='32' width='40' height='8' fill='%237895b7'/></svg>"),
+        url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='72' shape-rendering='crispEdges'><rect x='0' y='32' width='240' height='8' fill='%2379b45a'/><rect x='0' y='40' width='240' height='24' fill='%235f9c46'/><rect x='0' y='64' width='240' height='8' fill='%2341733a'/><rect x='8' y='44' width='8' height='8' fill='%234e8a3f'/><rect x='16' y='40' width='16' height='8' fill='%236aa84f'/><rect x='40' y='48' width='8' height='8' fill='%234e8a3f'/><rect x='56' y='44' width='8' height='8' fill='%236aa84f'/><rect x='72' y='48' width='16' height='8' fill='%234e8a3f'/><rect x='96' y='44' width='8' height='8' fill='%236aa84f'/><rect x='112' y='48' width='8' height='8' fill='%234e8a3f'/><rect x='128' y='44' width='16' height='8' fill='%236aa84f'/><rect x='152' y='48' width='8' height='8' fill='%234e8a3f'/><rect x='168' y='44' width='8' height='8' fill='%236aa84f'/><rect x='184' y='48' width='16' height='8' fill='%234e8a3f'/><rect x='208' y='44' width='8' height='8' fill='%236aa84f'/><rect x='224' y='48' width='8' height='8' fill='%234e8a3f'/><rect x='0' y='56' width='240' height='8' fill='%23518a3d'/><rect x='24' y='60' width='8' height='4' fill='%2341733a'/><rect x='64' y='60' width='16' height='4' fill='%2341733a'/><rect x='104' y='60' width='8' height='4' fill='%2341733a'/><rect x='144' y='60' width='8' height='4' fill='%2341733a'/><rect x='184' y='60' width='16' height='4' fill='%2341733a'/><rect x='216' y='60' width='8' height='4' fill='%2341733a'/><rect x='44' y='0' width='8' height='8' fill='%235da048'/><rect x='36' y='8' width='24' height='8' fill='%234a8c50'/><rect x='28' y='16' width='40' height='8' fill='%233f7a46'/><rect x='20' y='24' width='56' height='8' fill='%233f7a46'/><rect x='44' y='24' width='8' height='8' fill='%237a5230'/><rect x='184' y='0' width='8' height='8' fill='%235da048'/><rect x='176' y='8' width='24' height='8' fill='%234a8c50'/><rect x='168' y='16' width='40' height='8' fill='%233f7a46'/><rect x='160' y='24' width='56' height='8' fill='%233f7a46'/><rect x='184' y='24' width='8' height='8' fill='%237a5230'/></svg>"),
+        linear-gradient(
+            #3f95cf 0 26%,
+            #57a7dc 26% 48%,
+            #79bfe8 48% 68%,
+            #a6d8f2 68% 84%,
+            #cfeaf8 84% 100%
+        );
+    background-size:
+        100% 100%,
+        128px 128px,
+        112px 32px, 112px 32px, 112px 32px,
+        auto 96px,
+        auto 80px,
+        auto 72px,
+        100% 100%;
+    background-position:
+        0 0,
+        right 6% top 16px,
+        12% 18%, 44% 10%, 82% 26%,
+        center bottom 72px,
+        center bottom 84px,
+        center bottom 0,
+        0 0;
+    background-repeat:
+        repeat,
+        no-repeat,
+        no-repeat, no-repeat, no-repeat,
+        repeat-x,
+        repeat-x,
+        repeat-x,
+        no-repeat;
+    border: 0;
+    border-bottom: 6px solid var(--bark-dark);
+    border-radius: 0;
+}
+
+/* 草甸前排的草叶：贴地一行小尖，加一层手绘颗粒 */
+.hero::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 64px;
+    z-index: 1;
+    height: 8px;
+    pointer-events: none;
+    background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='64' height='8' shape-rendering='crispEdges'><rect x='8' y='4' width='8' height='4' fill='%233d6d31'/><rect x='16' y='0' width='8' height='8' fill='%234e8a3f'/><rect x='24' y='4' width='16' height='4' fill='%233d6d31'/><rect x='48' y='4' width='8' height='4' fill='%233d6d31'/><rect x='56' y='0' width='8' height='8' fill='%234e8a3f'/></svg>");
+    background-repeat: repeat-x;
+    background-size: 64px 8px;
+    opacity: 0.95;
+}
+
+/* 吃豆人退役：HTML 里的 .geo-deco.tri 留着不动，这里直接隐藏 */
+.hero .geo-deco.tri { display: none; }
+
+/* 越野跑者：16 列 × 22 行 × 5px（80×110），红头带 / 肤色 / 蓝背心 /
+   白号码布 / 深色短裤 / 白鞋，完整深色轮廓，两帧摆臂迈腿。 */
+.hero::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    bottom: 175px;
+    width: 5px;
+    height: 5px;
+    z-index: 2;
+    pointer-events: none;
+    background: transparent;
+    box-shadow:
+            25px 0px 0 #26180e,
+            30px 0px 0 #e24842,
+            35px 0px 0 #e24842,
+            40px 0px 0 #e24842,
+            45px 0px 0 #e24842,
+            50px 0px 0 #e24842,
+            55px 0px 0 #e24842,
+            60px 0px 0 #e24842,
+            65px 0px 0 #e24842,
+            70px 0px 0 #26180e,
+            25px 5px 0 #26180e,
+            30px 5px 0 #e24842,
+            35px 5px 0 #e24842,
+            40px 5px 0 #e24842,
+            45px 5px 0 #e24842,
+            50px 5px 0 #e24842,
+            55px 5px 0 #e24842,
+            60px 5px 0 #e24842,
+            65px 5px 0 #e24842,
+            70px 5px 0 #26180e,
+            30px 10px 0 #26180e,
+            35px 10px 0 #f3c78f,
+            40px 10px 0 #f3c78f,
+            45px 10px 0 #f3c78f,
+            50px 10px 0 #f3c78f,
+            55px 10px 0 #f3c78f,
+            60px 10px 0 #f3c78f,
+            65px 10px 0 #26180e,
+            30px 15px 0 #26180e,
+            35px 15px 0 #f3c78f,
+            40px 15px 0 #180e06,
+            45px 15px 0 #f3c78f,
+            50px 15px 0 #f3c78f,
+            55px 15px 0 #180e06,
+            60px 15px 0 #f3c78f,
+            65px 15px 0 #26180e,
+            30px 20px 0 #26180e,
+            35px 20px 0 #f3c78f,
+            40px 20px 0 #f3c78f,
+            45px 20px 0 #f3c78f,
+            50px 20px 0 #f3c78f,
+            55px 20px 0 #f3c78f,
+            60px 20px 0 #f3c78f,
+            65px 20px 0 #26180e,
+            30px 25px 0 #26180e,
+            35px 25px 0 #f3c78f,
+            40px 25px 0 #f3c78f,
+            45px 25px 0 #f3c78f,
+            50px 25px 0 #f3c78f,
+            55px 25px 0 #f3c78f,
+            60px 25px 0 #f3c78f,
+            65px 25px 0 #26180e,
+            15px 30px 0 #26180e,
+            20px 30px 0 #26180e,
+            25px 30px 0 #26180e,
+            30px 30px 0 #26180e,
+            35px 30px 0 #26180e,
+            40px 30px 0 #26180e,
+            45px 30px 0 #f3c78f,
+            50px 30px 0 #f3c78f,
+            55px 30px 0 #26180e,
+            60px 30px 0 #26180e,
+            65px 30px 0 #26180e,
+            70px 30px 0 #26180e,
+            75px 30px 0 #26180e,
+            80px 30px 0 #26180e,
+            10px 35px 0 #26180e,
+            15px 35px 0 #f3c78f,
+            20px 35px 0 #f3c78f,
+            25px 35px 0 #2e7cc4,
+            30px 35px 0 #2e7cc4,
+            35px 35px 0 #2e7cc4,
+            40px 35px 0 #2e7cc4,
+            45px 35px 0 #2e7cc4,
+            50px 35px 0 #2e7cc4,
+            55px 35px 0 #2e7cc4,
+            60px 35px 0 #2e7cc4,
+            65px 35px 0 #2e7cc4,
+            70px 35px 0 #2e7cc4,
+            75px 35px 0 #f3c78f,
+            80px 35px 0 #f3c78f,
+            85px 35px 0 #26180e,
+            10px 40px 0 #26180e,
+            15px 40px 0 #f3c78f,
+            20px 40px 0 #f3c78f,
+            25px 40px 0 #26180e,
+            30px 40px 0 #2e7cc4,
+            35px 40px 0 #2e7cc4,
+            40px 40px 0 #2e7cc4,
+            45px 40px 0 #2e7cc4,
+            50px 40px 0 #2e7cc4,
+            55px 40px 0 #2e7cc4,
+            60px 40px 0 #2e7cc4,
+            65px 40px 0 #2e7cc4,
+            70px 40px 0 #26180e,
+            75px 40px 0 #f3c78f,
+            80px 40px 0 #f3c78f,
+            85px 40px 0 #26180e,
+            10px 45px 0 #26180e,
+            15px 45px 0 #f3c78f,
+            20px 45px 0 #f3c78f,
+            25px 45px 0 #26180e,
+            30px 45px 0 #2e7cc4,
+            35px 45px 0 #2e7cc4,
+            40px 45px 0 #ffffff,
+            45px 45px 0 #ffffff,
+            50px 45px 0 #ffffff,
+            55px 45px 0 #ffffff,
+            60px 45px 0 #2e7cc4,
+            65px 45px 0 #2e7cc4,
+            70px 45px 0 #26180e,
+            75px 45px 0 #f3c78f,
+            80px 45px 0 #f3c78f,
+            85px 45px 0 #26180e,
+            10px 50px 0 #26180e,
+            15px 50px 0 #f3c78f,
+            20px 50px 0 #f3c78f,
+            25px 50px 0 #26180e,
+            30px 50px 0 #2e7cc4,
+            35px 50px 0 #2e7cc4,
+            40px 50px 0 #ffffff,
+            45px 50px 0 #ffffff,
+            50px 50px 0 #ffffff,
+            55px 50px 0 #ffffff,
+            60px 50px 0 #2e7cc4,
+            65px 50px 0 #2e7cc4,
+            70px 50px 0 #26180e,
+            75px 50px 0 #f3c78f,
+            80px 50px 0 #f3c78f,
+            85px 50px 0 #26180e,
+            15px 55px 0 #26180e,
+            20px 55px 0 #26180e,
+            25px 55px 0 #26180e,
+            30px 55px 0 #2e7cc4,
+            35px 55px 0 #2e7cc4,
+            40px 55px 0 #ffffff,
+            45px 55px 0 #ffffff,
+            50px 55px 0 #ffffff,
+            55px 55px 0 #ffffff,
+            60px 55px 0 #2e7cc4,
+            65px 55px 0 #2e7cc4,
+            70px 55px 0 #26180e,
+            75px 55px 0 #f3c78f,
+            80px 55px 0 #f3c78f,
+            85px 55px 0 #26180e,
+            25px 60px 0 #26180e,
+            30px 60px 0 #2e7cc4,
+            35px 60px 0 #2e7cc4,
+            40px 60px 0 #ffffff,
+            45px 60px 0 #ffffff,
+            50px 60px 0 #ffffff,
+            55px 60px 0 #ffffff,
+            60px 60px 0 #2e7cc4,
+            65px 60px 0 #2e7cc4,
+            70px 60px 0 #26180e,
+            75px 60px 0 #f3c78f,
+            80px 60px 0 #f3c78f,
+            85px 60px 0 #26180e,
+            25px 65px 0 #26180e,
+            30px 65px 0 #2e7cc4,
+            35px 65px 0 #2e7cc4,
+            40px 65px 0 #2e7cc4,
+            45px 65px 0 #2e7cc4,
+            50px 65px 0 #2e7cc4,
+            55px 65px 0 #2e7cc4,
+            60px 65px 0 #2e7cc4,
+            65px 65px 0 #2e7cc4,
+            70px 65px 0 #26180e,
+            75px 65px 0 #f3c78f,
+            80px 65px 0 #f3c78f,
+            85px 65px 0 #26180e,
+            25px 70px 0 #26180e,
+            30px 70px 0 #2c2c32,
+            35px 70px 0 #2c2c32,
+            40px 70px 0 #2c2c32,
+            45px 70px 0 #2c2c32,
+            50px 70px 0 #2c2c32,
+            55px 70px 0 #2c2c32,
+            60px 70px 0 #2c2c32,
+            65px 70px 0 #2c2c32,
+            70px 70px 0 #26180e,
+            75px 70px 0 #26180e,
+            80px 70px 0 #26180e,
+            25px 75px 0 #26180e,
+            30px 75px 0 #2c2c32,
+            35px 75px 0 #2c2c32,
+            40px 75px 0 #2c2c32,
+            45px 75px 0 #2c2c32,
+            50px 75px 0 #2c2c32,
+            55px 75px 0 #2c2c32,
+            60px 75px 0 #2c2c32,
+            65px 75px 0 #2c2c32,
+            70px 75px 0 #26180e,
+            25px 80px 0 #26180e,
+            30px 80px 0 #f3c78f,
+            35px 80px 0 #f3c78f,
+            40px 80px 0 #f3c78f,
+            45px 80px 0 #26180e,
+            50px 80px 0 #26180e,
+            55px 80px 0 #f3c78f,
+            60px 80px 0 #f3c78f,
+            65px 80px 0 #f3c78f,
+            70px 80px 0 #26180e,
+            25px 85px 0 #26180e,
+            30px 85px 0 #f3c78f,
+            35px 85px 0 #f3c78f,
+            40px 85px 0 #f3c78f,
+            45px 85px 0 #26180e,
+            50px 85px 0 #26180e,
+            55px 85px 0 #f3c78f,
+            60px 85px 0 #f3c78f,
+            65px 85px 0 #f3c78f,
+            70px 85px 0 #26180e,
+            25px 90px 0 #26180e,
+            30px 90px 0 #f3c78f,
+            35px 90px 0 #f3c78f,
+            40px 90px 0 #f3c78f,
+            45px 90px 0 #26180e,
+            50px 90px 0 #26180e,
+            55px 90px 0 #f3c78f,
+            60px 90px 0 #f3c78f,
+            65px 90px 0 #f3c78f,
+            70px 90px 0 #26180e,
+            25px 95px 0 #26180e,
+            30px 95px 0 #f3c78f,
+            35px 95px 0 #f3c78f,
+            40px 95px 0 #f3c78f,
+            45px 95px 0 #26180e,
+            55px 95px 0 #26180e,
+            60px 95px 0 #f3c78f,
+            65px 95px 0 #f3c78f,
+            70px 95px 0 #f3c78f,
+            75px 95px 0 #26180e,
+            20px 100px 0 #26180e,
+            25px 100px 0 #fafafa,
+            30px 100px 0 #fafafa,
+            35px 100px 0 #fafafa,
+            40px 100px 0 #fafafa,
+            45px 100px 0 #26180e,
+            55px 100px 0 #26180e,
+            60px 100px 0 #fafafa,
+            65px 100px 0 #fafafa,
+            70px 100px 0 #fafafa,
+            75px 100px 0 #fafafa,
+            80px 100px 0 #26180e,
+            25px 105px 0 #26180e,
+            30px 105px 0 #26180e,
+            35px 105px 0 #26180e,
+            40px 105px 0 #26180e,
+            60px 105px 0 #26180e,
+            65px 105px 0 #26180e,
+            70px 105px 0 #26180e,
+            75px 105px 0 #26180e;
+    animation:
+        pxRun 12s linear infinite,
+        pxStride 0.30s steps(1, end) infinite;
+}
+
+/* ── 标题：白字 + 木色描边 + 硬投影（对齐参考稿的标题质感） ──── */
+.hero h1 {
+    position: relative;
+    z-index: 2;
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: center;
+    width: max-content;
+    /* 原文「全国山地越野」在只读的 index.html 里，用 ::before 重绘成「山地越野」；
+       原来的 <br> 在伪元素改成块级后只剩空行，直接隐藏 */
+    font-size: 0;
+    font-weight: 700;
+    line-height: 1.05;
+    letter-spacing: 0.04em;
+    text-align: left;
+    text-transform: uppercase;
+    color: #ffffff;
+    text-shadow:
+        3px 0 0 #6b4628, -3px 0 0 #6b4628, 0 3px 0 #6b4628, 0 -3px 0 #6b4628,
+        3px 3px 0 #6b4628, -3px 3px 0 #6b4628, 3px -3px 0 #6b4628, -3px -3px 0 #6b4628,
+        7px 7px 0 var(--bark-dark);
+}
+.hero h1 br { display: none; }
+.hero h1::before {
+    content: '山地越野';
+    display: block;
+    font-size: clamp(1.75rem, 3.4vw, 2.8rem);
+    line-height: 1.05;
+    letter-spacing: 0.04em;
+}
+/* 同字号，右移错开一行 → 阶梯 */
+.hero h1 .accent {
+    display: block;
+    width: max-content;
+    background: none;
+    color: var(--sun);
+    padding: 0;
+    margin: 2px 0 0 1.15em;
+    font-size: clamp(1.75rem, 3.4vw, 2.8rem);
+    line-height: 1.05;
+    letter-spacing: 0.04em;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    transform: none;
+    text-shadow:
+        3px 0 0 #6b4628, -3px 0 0 #6b4628, 0 3px 0 #6b4628, 0 -3px 0 #6b4628,
+        3px 3px 0 #6b4628, -3px 3px 0 #6b4628, 3px -3px 0 #6b4628, -3px -3px 0 #6b4628,
+        7px 7px 0 var(--bark-dark);
+}
+/* 副标题末尾的像素光标 */
+.hero h1 .accent::after {
+    content: '';
+    display: inline-block;
+    width: 0.4em;
+    height: 0.4em;
+    margin-left: 0.3em;
+    vertical-align: 0.04em;
+    background: var(--bark-dark);
+    animation: pxBlink 1.05s steps(1) infinite;
+}
+.hero h1:hover .accent { color: #fff2a8; }
+
+.hero p {
+    position: relative;
+    z-index: 2;
+    grid-column: 1;
+    grid-row: 3;
+    justify-self: start;
+    margin-top: 12px;
+    /* 原文「Trail Running Events 2026」在只读的 index.html 里；
+       2026 不要了，所以正文隐藏、用 ::before 重绘 */
+    font-size: 0;
+    font-weight: 700;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: rgba(255, 248, 232, 0.72);
+}
+.hero p::before {
+    content: 'TRAIL RUNNING EVENTS';
+    font-size: 0.68rem;
+    text-shadow: 2px 2px 0 rgba(59, 36, 21, 0.55);
+}
+.hero p::after {
+    content: '\258E';
+    display: inline-block;
+    margin-left: 0.6em;
+    font-size: 0.68rem;
+    color: var(--sun);
+    text-shadow: 2px 2px 0 rgba(59, 36, 21, 0.55);
+    animation: pxBlink 1.05s steps(1) infinite;
+}
+
+/* ── 三格数据卡：米黄卡面 + 木框 + 硬投影（参考稿的 34 / 0 / 14） ── */
+.stats-bar {
+    position: static;
+    z-index: auto;
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: start;
+    align-self: start;
+    margin: 6px 0 0;
+    display: flex;
+    gap: 10px;
+    padding: 0;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+.stat-item {
+    padding: 8px 18px 7px;
+    background: var(--cream);
+    border: 3px solid var(--bark-dark);
+    border-radius: 0;
+    box-shadow: 4px 4px 0 var(--bark);
+    color: var(--fg);
+    text-align: center;
+    transition: background-color var(--step);
+}
+.stat-item:hover { background: #fffdf4; }
+.stat-num {
+    display: block;
+    font-size: 1.45rem;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0.04em;
+    color: var(--bark-dark);
+    font-variant-numeric: tabular-nums;
+}
+.stat-label {
+    margin-top: 6px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-2);
+}
+
+/* ── 游戏 HUD：左菜单 / 右日志 ─────────────────────────────── */
+.container {
+    position: relative;
+    max-width: var(--container-w);
+    margin: 0 auto;
+    padding: var(--container-pad);
+    display: grid;
+    grid-template-columns: 252px minmax(0, 1fr);
+    column-gap: 36px;
+    align-items: start;
+}
+
+/* 版头下沿挂一枚奖牌：缎带从 hero 底边垂下来，落到左侧留白正中。
+   9 列 × 13 行 × 8px = 72×104，墨迹横向占 x 0~64（中心 32px），
+   所以 left 减 32 让它居中；top -8 让缎带钻到版头底边下面 */
+.container::before {
+    content: '';
+    position: absolute;
+    top: -8px;
+    left: calc(var(--edge) / 2 - 32px);
+    width: 8px;
+    height: 8px;
+    pointer-events: none;
+    background: transparent;
+    box-shadow:
+        /* 缎带：两条斜带左右岔开，红白相间，收束到金结 */
+        0 0 0 #d1563e, 8px 0 0 #fff3d9, 56px 0 0 #fff3d9, 64px 0 0 #d1563e,
+        8px 8px 0 #d1563e, 16px 8px 0 #fff3d9, 48px 8px 0 #fff3d9, 56px 8px 0 #d1563e,
+        16px 16px 0 #d1563e, 24px 16px 0 #fff3d9, 40px 16px 0 #fff3d9, 48px 16px 0 #d1563e,
+        24px 24px 0 var(--bark-mid), 32px 24px 0 var(--bark-mid), 40px 24px 0 var(--bark-mid),
+        24px 32px 0 var(--sun), 32px 32px 0 var(--sun), 40px 32px 0 var(--sun),
+        /* 金盘 9 宽 × 8 高：外圈暗金描边，盘面亮金 */
+        16px 40px 0 var(--bark-mid), 24px 40px 0 var(--bark-mid), 32px 40px 0 var(--bark-mid),
+        40px 40px 0 var(--bark-mid), 48px 40px 0 var(--bark-mid),
+        8px 48px 0 var(--bark-mid), 16px 48px 0 var(--sun), 24px 48px 0 var(--sun),
+        32px 48px 0 var(--sun), 40px 48px 0 var(--sun), 48px 48px 0 var(--sun),
+        56px 48px 0 var(--bark-mid),
+        0 56px 0 var(--bark-mid), 8px 56px 0 var(--sun), 16px 56px 0 var(--sun),
+        24px 56px 0 var(--sun), 32px 56px 0 var(--bark-dark), 40px 56px 0 var(--sun),
+        48px 56px 0 var(--sun), 56px 56px 0 var(--sun), 64px 56px 0 var(--bark-mid),
+        0 64px 0 var(--bark-mid), 8px 64px 0 var(--sun), 16px 64px 0 var(--sun),
+        24px 64px 0 var(--bark-dark), 32px 64px 0 var(--bark-dark), 40px 64px 0 var(--bark-dark),
+        48px 64px 0 var(--sun), 56px 64px 0 var(--sun), 64px 64px 0 var(--bark-mid),
+        0 72px 0 var(--bark-mid), 8px 72px 0 var(--sun), 16px 72px 0 var(--bark-dark),
+        24px 72px 0 var(--bark-dark), 32px 72px 0 var(--bark-dark), 40px 72px 0 var(--bark-dark),
+        48px 72px 0 var(--bark-dark), 56px 72px 0 var(--sun), 64px 72px 0 var(--bark-mid),
+        0 80px 0 var(--bark-mid), 8px 80px 0 var(--sun), 16px 80px 0 var(--sun),
+        24px 80px 0 var(--bark-dark), 32px 80px 0 var(--bark-dark), 40px 80px 0 var(--bark-dark),
+        48px 80px 0 var(--sun), 56px 80px 0 var(--sun), 64px 80px 0 var(--bark-mid),
+        8px 88px 0 var(--bark-mid), 16px 88px 0 var(--sun), 24px 88px 0 var(--sun),
+        32px 88px 0 var(--bark-dark), 40px 88px 0 var(--sun), 48px 88px 0 var(--sun),
+        56px 88px 0 var(--bark-mid),
+        16px 96px 0 var(--bark-mid), 24px 96px 0 var(--bark-mid), 32px 96px 0 var(--bark-mid),
+        40px 96px 0 var(--bark-mid), 48px 96px 0 var(--bark-mid);
+}
+
+.sticky-nav {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    position: sticky;
+    top: 14px;
+    align-self: start;
+    z-index: 120;
+    margin: 0;
+    padding: 12px 12px 14px;
+    background: var(--panel-bg);
+    border: 3px solid var(--bark);
+    border-radius: 0;
+    box-shadow: 6px 6px 0 var(--bark-dark);
+    color: var(--bark-dark);
+    max-height: calc(100vh - 28px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--sky) transparent;
+}
+.sticky-nav::-webkit-scrollbar { width: 8px; }
+.sticky-nav::-webkit-scrollbar-thumb { background: var(--sky); border-radius: 0; }
+.sticky-nav::-webkit-scrollbar-track { background: #e6d8bd; }
+
+.toolbar {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 0 0 12px;
+    border-bottom: 2px solid #ddcbaa;
+}
+.search-box {
+    flex: none;
+    width: 100%;
+    min-width: 0;
+    padding: 9px 10px;
+    background: #ffffff;
+    color: var(--bark-dark);
+    border: 2px solid var(--bark-mid);
+    border-radius: 0;
+    outline: none;
+    box-shadow: 2px 2px 0 rgba(59, 36, 21, 0.16);
+    font-size: 0.74rem;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    caret-color: var(--sky);
+    transition: border-color var(--step), box-shadow var(--step);
+}
+.search-box::placeholder { color: #a89074; text-transform: uppercase; }
+.search-box:focus {
+    border-color: var(--bark);
+    box-shadow: 3px 3px 0 var(--bark-mid);
+}
+
+.filter-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    margin-left: 0;
+    padding: 7px 9px;
+    background: var(--sky);
+    color: #ffffff;
+    border: 2px solid var(--bark-dark);
+    border-radius: 0;
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    cursor: pointer;
+    box-shadow: 3px 3px 0 var(--bark-dark);
+    transition: transform var(--step), box-shadow var(--step), background-color var(--step);
+}
+.filter-toggle:hover {
+    background: var(--sun);
+    color: var(--bark-dark);
+    transform: translate(1px, 1px);
+    box-shadow: 2px 2px 0 var(--bark-dark);
+}
+.filter-toggle:active {
+    transform: translate(3px, 3px) scale(1.08, 0.92);
+    box-shadow: none;
+}
+.filter-toggle .ft-state {
+    padding: 0;
+    background: none;
+    color: var(--sun);
+    border-radius: 0;
+    font-size: 0.58rem;
+    letter-spacing: 0.02em;
+    text-transform: none;
+}
+.filter-toggle:hover .ft-state { color: var(--bark-dark); }
+.filter-toggle .ft-state:empty { display: none; }
+.filter-toggle .ft-arrow { font-size: 0.7rem; }
+
+.filter-panel { padding-top: 10px; }
+
+.filter-nav, .year-nav, .month-nav, .province-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 0 0 10px;
+    margin-bottom: 10px;
+    border-bottom: 1px dashed #ddcbaa;
+    scrollbar-width: none;
+}
+.province-nav { border-bottom: 0; margin-bottom: 0; padding-bottom: 2px; }
+.filter-nav::-webkit-scrollbar, .month-nav::-webkit-scrollbar, .province-nav::-webkit-scrollbar { display: none; }
+
+/* 菜单选项：小方块按钮 */
+.filter-btn, .year-btn, .month-btn, .province-btn {
+    flex: 0 0 auto;
+    cursor: pointer;
+    padding: 5px 8px;
+    background: #fffaf0;
+    color: var(--bark-dark);
+    border: 2px solid var(--bark);
+    border-radius: 0;
+    font-size: 0.6rem;
+    font-weight: 700;
+    line-height: 1.35;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    box-shadow: 2px 2px 0 rgba(59, 36, 21, 0.28);
+    transition: transform var(--step), box-shadow var(--step),
+                background-color var(--step), color var(--step), border-color var(--step);
+}
+.filter-btn:hover, .year-btn:hover, .month-btn:hover, .province-btn:hover {
+    background: var(--sun);
+    color: var(--bark-dark);
+    border-color: var(--bark);
+    transform: translate(1px, 1px);
+    box-shadow: 1px 1px 0 rgba(59, 36, 21, 0.28);
+}
+.filter-btn:active, .year-btn:active, .month-btn:active, .province-btn:active {
+    transform: translate(2px, 2px) scale(1.08, 0.92);
+    box-shadow: none;
+}
+.filter-btn.active, .year-btn.active, .month-btn.active, .province-btn.active {
+    background: var(--sun);
+    color: var(--bark-dark);
+    border-color: var(--bark-dark);
+    box-shadow: 2px 2px 0 var(--bark);
+}
+.filter-btn .cnt {
+    margin-left: 4px;
+    font-size: 0.85em;
+    opacity: 0.7;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0;
+}
+
+/* ── 章节：月份横幅 ────────────────────────────────────────── */
+/* 整页当作关卡表：卡片是任务条目，按 DOM 顺序连号 */
+#raceContainer { grid-column: 2; grid-row: 1; min-width: 0; counter-reset: quest; }
+
+.month-section { margin-bottom: 30px; }
+.month-header {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    margin-bottom: 18px;
+    padding: 9px 14px;
+    background: var(--bark);
+    color: var(--cream);
+    border: 3px solid var(--bark-dark);
+    border-radius: 0;
+    box-shadow: 4px 4px 0 var(--bark-dark);
+    /* 月份横幅随滚动钉在顶部：本节内容滚完，下一节的横幅把它顶走 */
+    position: sticky;
+    top: 0;
+    z-index: 60;
+}
+/* 横幅自己一套高度，不跟着 --box-h（标签/组别/按钮还在用 26px） */
+.month-header { --month-h: 34px; }
+.month-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--month-h);
+    height: var(--month-h);
+    font-size: 1.2rem;
+    line-height: 1;
+    border: 2px solid var(--sky);
+    background: var(--bark-dark);
+}
+.month-title {
+    font-size: 1.22rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #ffffff;
+}
+.month-count {
+    display: inline-flex;
+    align-items: center;
+    margin-left: auto;
+    padding: 0 12px;
+    height: var(--month-h);
+    background: var(--sun);
+    color: var(--bark-dark);
+    border: 2px solid var(--bark-dark);
+    border-radius: 0;
+    font-size: 0.92rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ── 任务日志：与首页一致的固定三列 ────────────────────────── */
+.race-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--card-gap);
+}
+
+.race-card {
+    /* 任务序号自增：卡片按 DOM 顺序连号，与月份无关 */
+    counter-increment: quest;
+    /* 视口外的卡片跳过布局与绘制：1278 张卡全量渲染会阻塞主线程约 1.2s，
+       首屏动画（吃豆人/跑者）在这段时间被冻住，看起来像"卡住不动"。
+       contain-intrinsic-size 给占位高度，滚动时浏览器据此估算滚动条长度 */
+    content-visibility: auto;
+    contain-intrinsic-size: auto 350px;
+    display: grid;
+    grid-template-columns: 1fr;
+    /* 同行卡片被拉成等高时，多出的高度留在底部；
+       默认的 stretch 会把它摊给各行，日期栏跟着被撑高 */
+    align-content: start;
+    margin: 0;
+    padding: 0;
+    background: var(--card-bg);
+    border: 3px solid var(--bark-dark);
+    border-radius: 0;
+    box-shadow: 5px 5px 0 var(--bark-dark);
+    transition: transform var(--step), box-shadow var(--step), border-color var(--step);
+}
+/* 四角像素方块（左上 / 右上），hover 才改色并闪 */
+.race-card::before,
+.race-card::after {
+    content: '';
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    z-index: 3;
+    background: var(--meadow);
+    border: 2px solid var(--bark-dark);
+    transition: background-color var(--step);
+}
+.race-card::before { top: -7px; left: -7px; }
+.race-card::after { top: -7px; right: -7px; }
+
+.race-card:hover {
+    transform: translate(-2px, -2px);
+    border-color: var(--meadow);
+    box-shadow: 7px 7px 0 var(--meadow);
+}
+.race-card:hover::before,
+.race-card:hover::after {
+    background: var(--sun);
+    animation: pxBlink 0.9s steps(1) infinite;
+}
+
+.race-card.past { border-color: #8a7a63; box-shadow: 5px 5px 0 #8a7a63; }
+.race-card.past:hover { border-color: var(--meadow); box-shadow: 7px 7px 0 var(--meadow); }
+.race-card.cancelled { border-color: #b04a3c; box-shadow: 5px 5px 0 #b04a3c; opacity: 0.82; }
+.race-card.cancelled .race-date-badge { background: #5f2418; }
+
+/* 标题栏 = 日期 */
+.race-date-badge {
+    display: block;
+    margin: 0;
+    padding: 7px 12px 6px;
+    background: var(--bark);
+    color: var(--sun);
+    border: 0;
+    border-bottom: 3px solid var(--bark-dark);
+    border-radius: 0;
+    box-shadow: none;
+    font-size: 0.68rem;
+    font-weight: 700;
+    line-height: 1.4;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+}
+.race-date-badge::before {
+    content: '> ';
+    color: var(--meadow);
+}
+/* 任务序号：日期后面跟一个 No.04，整页连号（跨月份） */
+.race-date-badge::after {
+    content: 'No.' counter(quest, decimal-leading-zero);
+    margin-left: 10px;
+    padding: 0 5px;
+    color: var(--sun);
+    background: rgba(255, 217, 61, 0.13);
+    border: 1px solid rgba(255, 217, 61, 0.42);
+    font-size: 0.62rem;
+    letter-spacing: 0.1em;
+}
+
+.race-name {
+    display: block;
+    margin: 0;
+    padding: 13px 15px 0;
+    /* 整数字号/行高/字距：非整数值会让每个字落在不同的亚像素相位上，
+       同一行字有的锐、有的发灰，看起来发糊 */
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.5;
+    letter-spacing: 0;
+    color: var(--bark-dark);
+}
+.race-name .tag { margin-left: 6px; vertical-align: 1px; }
+
+.race-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin: 0;
+    padding: 8px 14px 0;
+}
+.race-meta-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--bark-dark);
+}
+.race-meta-item .icon { width: 15px; text-align: center; opacity: 0.75; }
+
+.race-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    padding: 10px 14px 0;
+}
+.race-tags:empty { display: none; }
+
+/* 标签 = 像素徽章：硬边框，无模糊，统一高度 */
+.tag {
+    display: inline-flex;
+    align-items: center;
+    height: var(--box-h);
+    padding: 0 8px;
+    background: #ffffff;
+    border: 2px solid var(--bark-dark);
+    border-radius: 0;
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    line-height: 1;
+    box-shadow: 2px 2px 0 rgba(26, 16, 64, 0.22);
+}
+/* 全部走亮色系：深紫底上要一眼分得清，纯黑字压亮色块 */
+.tag-utmb { color: #ffffff; background: #3d6fa8; }
+.tag-golden { color: var(--bark-dark); background: #ffd75e; }
+.tag-itra { color: var(--bark-dark); background: #7fd6c4; }
+.tag-torx { color: var(--bark-dark); background: #e8993c; }
+.tag-skyrunning { color: #ffffff; background: #4a8c50; }
+.tag-distance { color: var(--bark-dark); background: #d9c48c; }
+/* 结束态（已结束 / 已截止）统一走灰：颜色上先"退场"，不抢进行中赛事 */
+.tag-status-done,
+.tag-reg-closed {
+    color: #6b5a45;
+    background: #ded0b7;
+    border-color: #a89a82;
+    box-shadow: 2px 2px 0 rgba(26, 16, 64, 0.12);
+}
+.tag-status-open { color: #ffffff; background: #4a8c50; }
+.tag-status-closed { color: var(--bark-dark); background: #ffb347; }
+.tag-status-cancelled { color: var(--bark-dark); background: #ff7a7a; }
+.tag-status-upcoming { color: var(--bark-dark); background: #ffd75e; }
+.tag-reg-open { color: #ffffff; background: #4a8c50; }
+
+/* 组别 = 道具栏格子：竖排，每行一组别 */
+.dist-list { align-items: flex-start; grid-column: 1 / -1; padding-top: 2px; }
+.dist-col { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.dist-item {
+    display: inline-flex;
+    align-items: center;
+    height: var(--box-h);
+    padding: 0 9px;
+    background: #ffffff;
+    color: var(--bark-dark);
+    border: 2px solid var(--bark-dark);
+    border-radius: 0;
+    font-size: 0.8rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    transition: border-color var(--step), background-color var(--step);
+}
+.dist-item:hover { background: #fff3d0; border-color: var(--bark-mid); transform: none; }
+
+.race-wechat {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    padding: 8px 14px 0;
+    font-size: 0.72rem;
+    color: var(--ink-2);
+}
+.wechat-icon { font-size: 0.75rem; }
+.wechat-name { color: var(--bark-dark); font-weight: 700; }
+
+/* 「查看详情 →」= 红色文字链接（不是按钮）；
+   原文在只读的 index.html 里，用字号 0 + ::after 换成「报名详情 →」 */
+.race-card a[style] {
+    display: inline-block !important;
+    justify-self: start;
+    margin: 10px 14px 14px !important;
+    padding: 0 !important;
+    background: none !important;
+    color: #b04a3c !important;
+    border: 0 !important;
+    border-radius: 0;
+    box-shadow: none !important;
+    font-size: 0 !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.06em;
+    text-decoration: none !important;
+    transition: color var(--step);
+}
+.race-card a[style]::after {
+    content: '报名详情 →';
+    font-size: 0.78rem;
+}
+.race-card a[style]:hover {
+    color: var(--bark-dark) !important;
+    text-decoration: underline !important;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+}
+
+.past-label {
+    position: absolute;
+    top: 7px;
+    right: 10px;
+    padding: 0;
+    background: none;
+    color: #8a7a63;
+    border: 0;
+    border-radius: 0;
+    font-size: 0.58rem;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+}
+
+/* ── 底部资源：道具清单 ───────────────────────────────────── */
+.links-section {
+    grid-column: 2;
+    grid-row: 3;
+    margin-top: 34px;
+    padding: 0;
+    background: var(--card-bg);
+    color: var(--fg);
+    border: 3px solid var(--bark-dark);
+    border-radius: 0;
+    box-shadow: 5px 5px 0 var(--bark-dark);
+}
+.links-section h2 {
+    margin: 0;
+    padding: 10px 14px;
+    background: var(--bark);
+    color: #ffffff;
+    border-bottom: 3px solid var(--bark-dark);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+}
+.links-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 2px;
+    background: var(--bark-dark);
+}
+.link-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    background: var(--card-bg);
+    color: var(--fg);
+    border: 0;
+    border-radius: 0;
+    text-decoration: none;
+    transition: background-color var(--step);
+}
+.link-item:hover { background: #fff3d0; }
+.link-icon { font-size: 1rem; line-height: 1.3; }
+.link-item:hover .link-icon { transform: none; }
+.link-name { font-weight: 700; font-size: 0.82rem; color: var(--bark-dark); }
+.link-desc { font-size: 0.7rem; font-weight: 500; color: var(--ink-2); line-height: 1.55; }
+
+/* ── 页脚：制作人员名单 ───────────────────────────────────── */
+footer {
+    margin-top: 40px;
+    padding: 34px 22px 38px;
+    background: var(--bark);
+    color: rgba(255, 248, 232, 0.66);
+    border-top: 6px solid var(--bark-dark);
+    border-radius: 0;
+    text-align: center;
+    font-size: 0.7rem;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    background-image:
+        linear-gradient(rgba(255, 248, 232, 0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 248, 232, 0.06) 1px, transparent 1px);
+    background-size: 8px 8px, 8px 8px;
+}
+footer p:first-child { color: var(--sun); letter-spacing: 0.04em; }
+.repo-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 18px;
+    padding: 8px 16px;
+    color: var(--bark-dark);
+    background: var(--sun);
+    border: 2px solid var(--bark-dark);
+    border-radius: 0;
+    box-shadow: 3px 3px 0 var(--bark-dark);
+    text-decoration: none;
+    font-weight: 700;
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    word-break: break-all;
+    transition: transform var(--step), box-shadow var(--step), background-color var(--step);
+}
+.repo-link:hover {
+    background: var(--meadow);
+    color: var(--bark-dark);
+    border-color: var(--bark-dark);
+    transform: translate(1px, 1px);
+    box-shadow: 2px 2px 0 var(--bark-dark);
+}
+.repo-icon { width: 14px; height: 14px; flex: 0 0 auto; }
+
+.visit-stats {
+    display: flex;
+    justify-content: center;
+    align-items: baseline;
+    gap: 10px;
+    margin-top: 16px;
+    font-size: 0.64rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgba(255, 248, 232, 0.55);
+}
+.visit-stats b {
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: var(--sun);
+    letter-spacing: 0.02em;
+    font-variant-numeric: tabular-nums;
+}
+.vs-sep { opacity: 0.4; }
+
+#backToTop {
+    position: fixed;
+    bottom: 26px;
+    right: 26px;
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--meadow);
+    color: #ffffff;
+    border: 3px solid var(--bark-dark);
+    border-radius: 0;
+    font-size: 0.95rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 4px 4px 0 var(--bark-dark);
+    transition: transform var(--step), box-shadow var(--step), background-color var(--step);
+    z-index: 9999;
+}
+#backToTop:hover { background: var(--sun); color: var(--bark-dark); transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--bark-dark); }
+#backToTop:active { transform: translate(3px, 3px); box-shadow: none; }
+
+.no-results {
+    grid-column: 2;
+    grid-row: 2;
+    margin-top: 18px;
+    padding: 40px 20px;
+    text-align: center;
+    color: var(--bark-dark);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    background: var(--card-bg);
+    border: 3px solid var(--bark-dark);
+    border-radius: 0;
+    box-shadow: 5px 5px 0 var(--bark-dark);
+}
+/* 空状态：像素放大镜（8px 方块拼的镜片 + 斜柄），不引外部图片 */
+.no-results::before {
+    content: '';
+    display: block;
+    width: 8px;
+    height: 8px;
+    margin: 0 auto 22px;
+    background: transparent;
+    box-shadow:
+        /* 镜框：上边 */
+        24px 0 0 var(--bark-dark), 32px 0 0 var(--bark-dark), 40px 0 0 var(--bark-dark), 48px 0 0 var(--bark-dark),
+        /* 镜框：左右竖边 */
+        16px 8px 0 var(--bark-dark), 56px 8px 0 var(--bark-dark),
+        16px 16px 0 var(--bark-dark), 56px 16px 0 var(--bark-dark),
+        16px 24px 0 var(--bark-dark), 56px 24px 0 var(--bark-dark),
+        16px 32px 0 var(--bark-dark), 56px 32px 0 var(--bark-dark),
+        /* 镜框：下边 */
+        24px 40px 0 var(--bark-dark), 32px 40px 0 var(--bark-dark), 40px 40px 0 var(--bark-dark), 48px 40px 0 var(--bark-dark),
+        /* 镜片高光 */
+        24px 8px 0 var(--sky), 32px 8px 0 var(--sky),
+        24px 16px 0 var(--sky),
+        /* 斜柄 */
+        56px 48px 0 var(--bark-dark), 64px 56px 0 var(--bark-dark), 72px 64px 0 var(--bark-dark),
+        80px 72px 0 var(--bark-dark), 80px 80px 0 var(--bark-dark), 72px 80px 0 var(--bark-dark);
+}
+
+@keyframes pxBlink {
+    0%, 50% { opacity: 1; }
+    51%, 100% { opacity: 0; }
+}
+/* 跑者从左跑到右（位移只在 pxRun 里做，像素网格对齐） */
+@keyframes pxRun {
+    0%   { transform: translateX(-100px); }
+    100% { transform: translateX(calc(100vw + 16px)); }
+}
+
+/* 两帧跑姿交替 */
+@keyframes pxStride {
+    0%, 49.99% {
+        box-shadow:
+            25px 0px 0 #26180e,
+            30px 0px 0 #e24842,
+            35px 0px 0 #e24842,
+            40px 0px 0 #e24842,
+            45px 0px 0 #e24842,
+            50px 0px 0 #e24842,
+            55px 0px 0 #e24842,
+            60px 0px 0 #e24842,
+            65px 0px 0 #e24842,
+            70px 0px 0 #26180e,
+            25px 5px 0 #26180e,
+            30px 5px 0 #e24842,
+            35px 5px 0 #e24842,
+            40px 5px 0 #e24842,
+            45px 5px 0 #e24842,
+            50px 5px 0 #e24842,
+            55px 5px 0 #e24842,
+            60px 5px 0 #e24842,
+            65px 5px 0 #e24842,
+            70px 5px 0 #26180e,
+            30px 10px 0 #26180e,
+            35px 10px 0 #f3c78f,
+            40px 10px 0 #f3c78f,
+            45px 10px 0 #f3c78f,
+            50px 10px 0 #f3c78f,
+            55px 10px 0 #f3c78f,
+            60px 10px 0 #f3c78f,
+            65px 10px 0 #26180e,
+            30px 15px 0 #26180e,
+            35px 15px 0 #f3c78f,
+            40px 15px 0 #180e06,
+            45px 15px 0 #f3c78f,
+            50px 15px 0 #f3c78f,
+            55px 15px 0 #180e06,
+            60px 15px 0 #f3c78f,
+            65px 15px 0 #26180e,
+            30px 20px 0 #26180e,
+            35px 20px 0 #f3c78f,
+            40px 20px 0 #f3c78f,
+            45px 20px 0 #f3c78f,
+            50px 20px 0 #f3c78f,
+            55px 20px 0 #f3c78f,
+            60px 20px 0 #f3c78f,
+            65px 20px 0 #26180e,
+            30px 25px 0 #26180e,
+            35px 25px 0 #f3c78f,
+            40px 25px 0 #f3c78f,
+            45px 25px 0 #f3c78f,
+            50px 25px 0 #f3c78f,
+            55px 25px 0 #f3c78f,
+            60px 25px 0 #f3c78f,
+            65px 25px 0 #26180e,
+            15px 30px 0 #26180e,
+            20px 30px 0 #26180e,
+            25px 30px 0 #26180e,
+            30px 30px 0 #26180e,
+            35px 30px 0 #26180e,
+            40px 30px 0 #26180e,
+            45px 30px 0 #f3c78f,
+            50px 30px 0 #f3c78f,
+            55px 30px 0 #26180e,
+            60px 30px 0 #26180e,
+            65px 30px 0 #26180e,
+            70px 30px 0 #26180e,
+            75px 30px 0 #26180e,
+            80px 30px 0 #26180e,
+            10px 35px 0 #26180e,
+            15px 35px 0 #f3c78f,
+            20px 35px 0 #f3c78f,
+            25px 35px 0 #2e7cc4,
+            30px 35px 0 #2e7cc4,
+            35px 35px 0 #2e7cc4,
+            40px 35px 0 #2e7cc4,
+            45px 35px 0 #2e7cc4,
+            50px 35px 0 #2e7cc4,
+            55px 35px 0 #2e7cc4,
+            60px 35px 0 #2e7cc4,
+            65px 35px 0 #2e7cc4,
+            70px 35px 0 #2e7cc4,
+            75px 35px 0 #f3c78f,
+            80px 35px 0 #f3c78f,
+            85px 35px 0 #26180e,
+            10px 40px 0 #26180e,
+            15px 40px 0 #f3c78f,
+            20px 40px 0 #f3c78f,
+            25px 40px 0 #26180e,
+            30px 40px 0 #2e7cc4,
+            35px 40px 0 #2e7cc4,
+            40px 40px 0 #2e7cc4,
+            45px 40px 0 #2e7cc4,
+            50px 40px 0 #2e7cc4,
+            55px 40px 0 #2e7cc4,
+            60px 40px 0 #2e7cc4,
+            65px 40px 0 #2e7cc4,
+            70px 40px 0 #26180e,
+            75px 40px 0 #f3c78f,
+            80px 40px 0 #f3c78f,
+            85px 40px 0 #26180e,
+            10px 45px 0 #26180e,
+            15px 45px 0 #f3c78f,
+            20px 45px 0 #f3c78f,
+            25px 45px 0 #26180e,
+            30px 45px 0 #2e7cc4,
+            35px 45px 0 #2e7cc4,
+            40px 45px 0 #ffffff,
+            45px 45px 0 #ffffff,
+            50px 45px 0 #ffffff,
+            55px 45px 0 #ffffff,
+            60px 45px 0 #2e7cc4,
+            65px 45px 0 #2e7cc4,
+            70px 45px 0 #26180e,
+            75px 45px 0 #f3c78f,
+            80px 45px 0 #f3c78f,
+            85px 45px 0 #26180e,
+            10px 50px 0 #26180e,
+            15px 50px 0 #f3c78f,
+            20px 50px 0 #f3c78f,
+            25px 50px 0 #26180e,
+            30px 50px 0 #2e7cc4,
+            35px 50px 0 #2e7cc4,
+            40px 50px 0 #ffffff,
+            45px 50px 0 #ffffff,
+            50px 50px 0 #ffffff,
+            55px 50px 0 #ffffff,
+            60px 50px 0 #2e7cc4,
+            65px 50px 0 #2e7cc4,
+            70px 50px 0 #26180e,
+            75px 50px 0 #f3c78f,
+            80px 50px 0 #f3c78f,
+            85px 50px 0 #26180e,
+            15px 55px 0 #26180e,
+            20px 55px 0 #26180e,
+            25px 55px 0 #26180e,
+            30px 55px 0 #2e7cc4,
+            35px 55px 0 #2e7cc4,
+            40px 55px 0 #ffffff,
+            45px 55px 0 #ffffff,
+            50px 55px 0 #ffffff,
+            55px 55px 0 #ffffff,
+            60px 55px 0 #2e7cc4,
+            65px 55px 0 #2e7cc4,
+            70px 55px 0 #26180e,
+            75px 55px 0 #f3c78f,
+            80px 55px 0 #f3c78f,
+            85px 55px 0 #26180e,
+            25px 60px 0 #26180e,
+            30px 60px 0 #2e7cc4,
+            35px 60px 0 #2e7cc4,
+            40px 60px 0 #ffffff,
+            45px 60px 0 #ffffff,
+            50px 60px 0 #ffffff,
+            55px 60px 0 #ffffff,
+            60px 60px 0 #2e7cc4,
+            65px 60px 0 #2e7cc4,
+            70px 60px 0 #26180e,
+            75px 60px 0 #f3c78f,
+            80px 60px 0 #f3c78f,
+            85px 60px 0 #26180e,
+            25px 65px 0 #26180e,
+            30px 65px 0 #2e7cc4,
+            35px 65px 0 #2e7cc4,
+            40px 65px 0 #2e7cc4,
+            45px 65px 0 #2e7cc4,
+            50px 65px 0 #2e7cc4,
+            55px 65px 0 #2e7cc4,
+            60px 65px 0 #2e7cc4,
+            65px 65px 0 #2e7cc4,
+            70px 65px 0 #26180e,
+            75px 65px 0 #f3c78f,
+            80px 65px 0 #f3c78f,
+            85px 65px 0 #26180e,
+            25px 70px 0 #26180e,
+            30px 70px 0 #2c2c32,
+            35px 70px 0 #2c2c32,
+            40px 70px 0 #2c2c32,
+            45px 70px 0 #2c2c32,
+            50px 70px 0 #2c2c32,
+            55px 70px 0 #2c2c32,
+            60px 70px 0 #2c2c32,
+            65px 70px 0 #2c2c32,
+            70px 70px 0 #26180e,
+            75px 70px 0 #26180e,
+            80px 70px 0 #26180e,
+            25px 75px 0 #26180e,
+            30px 75px 0 #2c2c32,
+            35px 75px 0 #2c2c32,
+            40px 75px 0 #2c2c32,
+            45px 75px 0 #2c2c32,
+            50px 75px 0 #2c2c32,
+            55px 75px 0 #2c2c32,
+            60px 75px 0 #2c2c32,
+            65px 75px 0 #2c2c32,
+            70px 75px 0 #26180e,
+            25px 80px 0 #26180e,
+            30px 80px 0 #f3c78f,
+            35px 80px 0 #f3c78f,
+            40px 80px 0 #f3c78f,
+            45px 80px 0 #26180e,
+            50px 80px 0 #26180e,
+            55px 80px 0 #f3c78f,
+            60px 80px 0 #f3c78f,
+            65px 80px 0 #f3c78f,
+            70px 80px 0 #26180e,
+            25px 85px 0 #26180e,
+            30px 85px 0 #f3c78f,
+            35px 85px 0 #f3c78f,
+            40px 85px 0 #f3c78f,
+            45px 85px 0 #26180e,
+            50px 85px 0 #26180e,
+            55px 85px 0 #f3c78f,
+            60px 85px 0 #f3c78f,
+            65px 85px 0 #f3c78f,
+            70px 85px 0 #26180e,
+            25px 90px 0 #26180e,
+            30px 90px 0 #f3c78f,
+            35px 90px 0 #f3c78f,
+            40px 90px 0 #f3c78f,
+            45px 90px 0 #26180e,
+            50px 90px 0 #26180e,
+            55px 90px 0 #f3c78f,
+            60px 90px 0 #f3c78f,
+            65px 90px 0 #f3c78f,
+            70px 90px 0 #26180e,
+            25px 95px 0 #26180e,
+            30px 95px 0 #f3c78f,
+            35px 95px 0 #f3c78f,
+            40px 95px 0 #f3c78f,
+            45px 95px 0 #26180e,
+            55px 95px 0 #26180e,
+            60px 95px 0 #f3c78f,
+            65px 95px 0 #f3c78f,
+            70px 95px 0 #f3c78f,
+            75px 95px 0 #26180e,
+            20px 100px 0 #26180e,
+            25px 100px 0 #fafafa,
+            30px 100px 0 #fafafa,
+            35px 100px 0 #fafafa,
+            40px 100px 0 #fafafa,
+            45px 100px 0 #26180e,
+            55px 100px 0 #26180e,
+            60px 100px 0 #fafafa,
+            65px 100px 0 #fafafa,
+            70px 100px 0 #fafafa,
+            75px 100px 0 #fafafa,
+            80px 100px 0 #26180e,
+            25px 105px 0 #26180e,
+            30px 105px 0 #26180e,
+            35px 105px 0 #26180e,
+            40px 105px 0 #26180e,
+            60px 105px 0 #26180e,
+            65px 105px 0 #26180e,
+            70px 105px 0 #26180e,
+            75px 105px 0 #26180e;
+    }
+    50%, 100% {
+        box-shadow:
+            25px 0px 0 #26180e,
+            30px 0px 0 #e24842,
+            35px 0px 0 #e24842,
+            40px 0px 0 #e24842,
+            45px 0px 0 #e24842,
+            50px 0px 0 #e24842,
+            55px 0px 0 #e24842,
+            60px 0px 0 #e24842,
+            65px 0px 0 #e24842,
+            70px 0px 0 #26180e,
+            25px 5px 0 #26180e,
+            30px 5px 0 #e24842,
+            35px 5px 0 #e24842,
+            40px 5px 0 #e24842,
+            45px 5px 0 #e24842,
+            50px 5px 0 #e24842,
+            55px 5px 0 #e24842,
+            60px 5px 0 #e24842,
+            65px 5px 0 #e24842,
+            70px 5px 0 #26180e,
+            30px 10px 0 #26180e,
+            35px 10px 0 #f3c78f,
+            40px 10px 0 #f3c78f,
+            45px 10px 0 #f3c78f,
+            50px 10px 0 #f3c78f,
+            55px 10px 0 #f3c78f,
+            60px 10px 0 #f3c78f,
+            65px 10px 0 #26180e,
+            30px 15px 0 #26180e,
+            35px 15px 0 #f3c78f,
+            40px 15px 0 #180e06,
+            45px 15px 0 #f3c78f,
+            50px 15px 0 #f3c78f,
+            55px 15px 0 #180e06,
+            60px 15px 0 #f3c78f,
+            65px 15px 0 #26180e,
+            30px 20px 0 #26180e,
+            35px 20px 0 #f3c78f,
+            40px 20px 0 #f3c78f,
+            45px 20px 0 #f3c78f,
+            50px 20px 0 #f3c78f,
+            55px 20px 0 #f3c78f,
+            60px 20px 0 #f3c78f,
+            65px 20px 0 #26180e,
+            30px 25px 0 #26180e,
+            35px 25px 0 #f3c78f,
+            40px 25px 0 #f3c78f,
+            45px 25px 0 #f3c78f,
+            50px 25px 0 #f3c78f,
+            55px 25px 0 #f3c78f,
+            60px 25px 0 #f3c78f,
+            65px 25px 0 #26180e,
+            15px 30px 0 #26180e,
+            20px 30px 0 #26180e,
+            25px 30px 0 #26180e,
+            30px 30px 0 #26180e,
+            35px 30px 0 #26180e,
+            40px 30px 0 #26180e,
+            45px 30px 0 #f3c78f,
+            50px 30px 0 #f3c78f,
+            55px 30px 0 #26180e,
+            60px 30px 0 #26180e,
+            65px 30px 0 #26180e,
+            70px 30px 0 #26180e,
+            75px 30px 0 #26180e,
+            80px 30px 0 #26180e,
+            10px 35px 0 #26180e,
+            15px 35px 0 #f3c78f,
+            20px 35px 0 #f3c78f,
+            25px 35px 0 #2e7cc4,
+            30px 35px 0 #2e7cc4,
+            35px 35px 0 #2e7cc4,
+            40px 35px 0 #2e7cc4,
+            45px 35px 0 #2e7cc4,
+            50px 35px 0 #2e7cc4,
+            55px 35px 0 #2e7cc4,
+            60px 35px 0 #2e7cc4,
+            65px 35px 0 #2e7cc4,
+            70px 35px 0 #2e7cc4,
+            75px 35px 0 #f3c78f,
+            80px 35px 0 #f3c78f,
+            85px 35px 0 #26180e,
+            10px 40px 0 #26180e,
+            15px 40px 0 #f3c78f,
+            20px 40px 0 #f3c78f,
+            25px 40px 0 #26180e,
+            30px 40px 0 #2e7cc4,
+            35px 40px 0 #2e7cc4,
+            40px 40px 0 #2e7cc4,
+            45px 40px 0 #2e7cc4,
+            50px 40px 0 #2e7cc4,
+            55px 40px 0 #2e7cc4,
+            60px 40px 0 #2e7cc4,
+            65px 40px 0 #2e7cc4,
+            70px 40px 0 #26180e,
+            75px 40px 0 #f3c78f,
+            80px 40px 0 #f3c78f,
+            85px 40px 0 #26180e,
+            10px 45px 0 #26180e,
+            15px 45px 0 #f3c78f,
+            20px 45px 0 #f3c78f,
+            25px 45px 0 #26180e,
+            30px 45px 0 #2e7cc4,
+            35px 45px 0 #2e7cc4,
+            40px 45px 0 #ffffff,
+            45px 45px 0 #ffffff,
+            50px 45px 0 #ffffff,
+            55px 45px 0 #ffffff,
+            60px 45px 0 #2e7cc4,
+            65px 45px 0 #2e7cc4,
+            70px 45px 0 #26180e,
+            75px 45px 0 #f3c78f,
+            80px 45px 0 #f3c78f,
+            85px 45px 0 #26180e,
+            10px 50px 0 #26180e,
+            15px 50px 0 #f3c78f,
+            20px 50px 0 #f3c78f,
+            25px 50px 0 #26180e,
+            30px 50px 0 #2e7cc4,
+            35px 50px 0 #2e7cc4,
+            40px 50px 0 #ffffff,
+            45px 50px 0 #ffffff,
+            50px 50px 0 #ffffff,
+            55px 50px 0 #ffffff,
+            60px 50px 0 #2e7cc4,
+            65px 50px 0 #2e7cc4,
+            70px 50px 0 #26180e,
+            75px 50px 0 #f3c78f,
+            80px 50px 0 #f3c78f,
+            85px 50px 0 #26180e,
+            10px 55px 0 #26180e,
+            15px 55px 0 #f3c78f,
+            20px 55px 0 #f3c78f,
+            25px 55px 0 #26180e,
+            30px 55px 0 #2e7cc4,
+            35px 55px 0 #2e7cc4,
+            40px 55px 0 #ffffff,
+            45px 55px 0 #ffffff,
+            50px 55px 0 #ffffff,
+            55px 55px 0 #ffffff,
+            60px 55px 0 #2e7cc4,
+            65px 55px 0 #2e7cc4,
+            70px 55px 0 #26180e,
+            75px 55px 0 #26180e,
+            80px 55px 0 #26180e,
+            10px 60px 0 #26180e,
+            15px 60px 0 #f3c78f,
+            20px 60px 0 #f3c78f,
+            25px 60px 0 #26180e,
+            30px 60px 0 #2e7cc4,
+            35px 60px 0 #2e7cc4,
+            40px 60px 0 #ffffff,
+            45px 60px 0 #ffffff,
+            50px 60px 0 #ffffff,
+            55px 60px 0 #ffffff,
+            60px 60px 0 #2e7cc4,
+            65px 60px 0 #2e7cc4,
+            70px 60px 0 #26180e,
+            10px 65px 0 #26180e,
+            15px 65px 0 #f3c78f,
+            20px 65px 0 #f3c78f,
+            25px 65px 0 #26180e,
+            30px 65px 0 #2e7cc4,
+            35px 65px 0 #2e7cc4,
+            40px 65px 0 #2e7cc4,
+            45px 65px 0 #2e7cc4,
+            50px 65px 0 #2e7cc4,
+            55px 65px 0 #2e7cc4,
+            60px 65px 0 #2e7cc4,
+            65px 65px 0 #2e7cc4,
+            70px 65px 0 #26180e,
+            15px 70px 0 #26180e,
+            20px 70px 0 #26180e,
+            25px 70px 0 #26180e,
+            30px 70px 0 #2c2c32,
+            35px 70px 0 #2c2c32,
+            40px 70px 0 #2c2c32,
+            45px 70px 0 #2c2c32,
+            50px 70px 0 #2c2c32,
+            55px 70px 0 #2c2c32,
+            60px 70px 0 #2c2c32,
+            65px 70px 0 #2c2c32,
+            70px 70px 0 #26180e,
+            25px 75px 0 #26180e,
+            30px 75px 0 #2c2c32,
+            35px 75px 0 #2c2c32,
+            40px 75px 0 #2c2c32,
+            45px 75px 0 #2c2c32,
+            50px 75px 0 #2c2c32,
+            55px 75px 0 #2c2c32,
+            60px 75px 0 #2c2c32,
+            65px 75px 0 #2c2c32,
+            70px 75px 0 #26180e,
+            25px 80px 0 #26180e,
+            30px 80px 0 #f3c78f,
+            35px 80px 0 #f3c78f,
+            40px 80px 0 #f3c78f,
+            45px 80px 0 #26180e,
+            50px 80px 0 #26180e,
+            55px 80px 0 #f3c78f,
+            60px 80px 0 #f3c78f,
+            65px 80px 0 #f3c78f,
+            70px 80px 0 #26180e,
+            25px 85px 0 #26180e,
+            30px 85px 0 #f3c78f,
+            35px 85px 0 #f3c78f,
+            40px 85px 0 #f3c78f,
+            45px 85px 0 #26180e,
+            50px 85px 0 #26180e,
+            55px 85px 0 #f3c78f,
+            60px 85px 0 #f3c78f,
+            65px 85px 0 #f3c78f,
+            70px 85px 0 #26180e,
+            25px 90px 0 #26180e,
+            30px 90px 0 #f3c78f,
+            35px 90px 0 #f3c78f,
+            40px 90px 0 #f3c78f,
+            45px 90px 0 #26180e,
+            50px 90px 0 #26180e,
+            55px 90px 0 #f3c78f,
+            60px 90px 0 #f3c78f,
+            65px 90px 0 #f3c78f,
+            70px 90px 0 #26180e,
+            20px 95px 0 #26180e,
+            25px 95px 0 #f3c78f,
+            30px 95px 0 #f3c78f,
+            35px 95px 0 #f3c78f,
+            40px 95px 0 #f3c78f,
+            45px 95px 0 #26180e,
+            50px 95px 0 #26180e,
+            55px 95px 0 #f3c78f,
+            60px 95px 0 #f3c78f,
+            65px 95px 0 #f3c78f,
+            70px 95px 0 #26180e,
+            20px 100px 0 #26180e,
+            25px 100px 0 #fafafa,
+            30px 100px 0 #fafafa,
+            35px 100px 0 #fafafa,
+            40px 100px 0 #fafafa,
+            45px 100px 0 #26180e,
+            50px 100px 0 #26180e,
+            55px 100px 0 #fafafa,
+            60px 100px 0 #fafafa,
+            65px 100px 0 #fafafa,
+            70px 100px 0 #fafafa,
+            75px 100px 0 #26180e,
+            25px 105px 0 #26180e,
+            30px 105px 0 #26180e,
+            35px 105px 0 #26180e,
+            40px 105px 0 #26180e,
+            55px 105px 0 #26180e,
+            60px 105px 0 #26180e,
+            65px 105px 0 #26180e,
+            70px 105px 0 #26180e;
+    }
+}
+
+/* ── 响应式 ────────────────────────────────────────────────── */
+@media (max-width: 1380px) {
+    .race-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 1180px) {
+    .container { grid-template-columns: 232px minmax(0, 1fr); column-gap: 18px; }
+    .stat-item { padding: 11px 14px 9px; }
+    .stat-label { font-size: 0.68rem; letter-spacing: 0.08em; }
+}
+@media (max-width: 900px) {
+    .container {
+        grid-template-columns: 1fr;
+        row-gap: 22px;
+        max-width: 100%;
+        padding: 20px 16px 40px;
+    }
+    .sticky-nav {
+        grid-column: 1;
+        grid-row: 1;
+        position: static;
+        max-height: none;
+        overflow: visible;
+    }
+    #raceContainer { grid-column: 1; grid-row: 2; }
+    .no-results { grid-column: 1; grid-row: 3; }
+    .links-section { grid-column: 1; grid-row: 4; margin-top: 0; }
+    /* 窄屏没有左右留白，奖牌会压到内容，撤掉 */
+    .container::before { display: none; }
+    .hero { grid-template-columns: 1fr; padding: 26px 18px 56px; }
+    .hero h1 { justify-self: start; }
+    .hero h1::before { font-size: 1.6rem; }
+    .hero h1 .accent { font-size: 1.6rem; letter-spacing: 0.02em; margin: 0 0 0 0.9em; }
+    .stats-bar { grid-row: 2; width: 100%; margin: 16px 0 0; }
+    .hero p { margin-top: 14px; }
+    /* 窄屏没有横向跑道，拱门只会挡住内容 */
+    .stats-bar::before { display: none; }
+    .stats-bar::after { display: none; }
+    .stat-item { flex: 1 1 0; padding: 9px 10px 8px; }
+    .stat-num { font-size: 1.16rem; }
+    .stat-label { font-size: 0.62rem; letter-spacing: 0.06em; }
+    /* 窄屏场景按比例缩小：太阳缩小、山脉贴底，跑者停在原地跑 */
+    .hero {
+        background-size:
+            100% 100%,
+            96px 96px,
+            112px 32px, 112px 32px, 112px 32px,
+            auto 64px,
+            auto 52px,
+            auto 48px,
+            100% 100%;
+        background-position:
+            0 0,
+            right 5% top 10px,
+            12% 20%, 46% 12%, 84% 28%,
+            center bottom 48px,
+            center bottom 56px,
+            center bottom 0,
+            0 0;
+    }
+    .hero::before { bottom: 42px; }
+    .hero::after { bottom: 153px; animation: pxStride 0.64s steps(1, end) infinite; }
+    .race-grid { grid-template-columns: 1fr; gap: 16px; }
+    .race-meta { gap: 5px; }
+    #backToTop { bottom: 16px; right: 16px; width: 40px; height: 40px; }
+}
+    </style>
+</head>
+<body>
+
+<div class="hero">
+    <div class="geo-deco tri"></div>
+    <h1>全国山地越野<br><span class="accent">赛事日历</span></h1>
+    <p>Trail Running Events 2026</p>
+    <div class="stats-bar">
+        <div class="stat-item">
+            <span class="stat-num" id="totalCount">0</span>
+            <div class="stat-label">赛事总数</div>
+        </div>
+        <div class="stat-item">
+            <span class="stat-num" id="provinceCount">0</span>
+            <div class="stat-label">覆盖省份</div>
+        </div>
+        <div class="stat-item">
+            <span class="stat-num" id="upcomingCount">0</span>
+            <div class="stat-label">未开始赛事</div>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+    <div class="sticky-nav">
+    <div class="toolbar">
+        <input type="text" class="search-box" id="searchInput" placeholder="搜索赛事名称、地点、组别...（回车确认）">
+        <button class="filter-toggle" id="filterToggle" type="button" aria-expanded="true">
+            <span class="ft-label">筛选条件</span>
+            <span class="ft-state" id="ftState"></span>
+            <span class="ft-arrow" id="ftArrow">▴</span>
+        </button>
+    </div>
+    <div class="filter-panel" id="filterPanel">
+    <div class="filter-nav" data-group="status">
+        <button class="filter-btn active" data-filter="all">全部状态</button>
+        <button class="filter-btn" data-filter="upcoming">未开始<span class="cnt" id="cntUpcoming"></span></button>
+        <button class="filter-btn" data-filter="open">进行中<span class="cnt" id="cntOpen"></span></button>
+        <button class="filter-btn" data-filter="past">已结束<span class="cnt" id="cntPast"></span></button>
+    </div>
+    <div class="filter-nav" data-group="tag">
+        <button class="filter-btn active" data-filter="all">全部赛事</button>
+        <button class="filter-btn" data-filter="utmb">UTMB</button>
+        <button class="filter-btn" data-filter="torx">TORX</button>
+        <button class="filter-btn" data-filter="skyrunning">Skyrunning</button>
+        <button class="filter-btn" data-filter="golden">黄金联赛</button>
+        <button class="filter-btn" data-filter="itra">ITRA</button>
+        <button class="filter-btn" data-filter="youth">青少年</button>
+        <button class="filter-btn" data-filter="training">训练赛</button>
+    </div>
+    <div class="filter-nav" data-group="dist">
+        <button class="filter-btn active" data-filter="all">全部距离</button>
+        <button class="filter-btn" data-filter="168k">168+</button>
+        <button class="filter-btn" data-filter="100k">100K+</button>
+        <button class="filter-btn" data-filter="50k">50+</button>
+    </div>
+    <div class="year-nav">
+        <button class="year-btn active" data-year="all">全部年份</button>
+    </div>
+    <div class="month-nav">
+        <button class="month-btn active" data-month="all">全部月份</button>
+        <button class="month-btn" data-month="1">1月</button>
+        <button class="month-btn" data-month="2">2月</button>
+        <button class="month-btn" data-month="3">3月</button>
+        <button class="month-btn" data-month="4">4月</button>
+        <button class="month-btn" data-month="5">5月</button>
+        <button class="month-btn" data-month="6">6月</button>
+        <button class="month-btn" data-month="7">7月</button>
+        <button class="month-btn" data-month="8">8月</button>
+        <button class="month-btn" data-month="9">9月</button>
+        <button class="month-btn" data-month="10">10月</button>
+        <button class="month-btn" data-month="11">11月</button>
+        <button class="month-btn" data-month="12">12月</button>
+    </div>
+
+    <div class="province-nav">
+        <button class="province-btn active" data-province="all">全部省份</button>
+    </div>
+    </div>
+    </div>
+
+    <div id="raceContainer"></div>
+    <div class="no-results" id="noResults">没有找到匹配的赛事</div>
+
+    <div class="links-section">
+        <h2>赛事报名与查询平台</h2>
+        <div class="links-grid">
+            <a class="link-item" href="https://zuicool.com/events?type=trail-run" target="_blank">
+                <div class="link-icon">&#x1F3C3;</div>
+                <div class="link-info">
+                    <div class="link-name">最酷 zuicool.com</div>
+                    <div class="link-desc">国内最大越野跑赛事聚合平台</div>
+                </div>
+            </a>
+            <a class="link-item" href="https://www.runninginchina.org/event/index.html?page=1&type_id=3" target="_blank">
+                <div class="link-icon">&#x1F1E8;&#x1F1F3;</div>
+                <div class="link-info">
+                    <div class="link-name">跑IN中国</div>
+                    <div class="link-desc">赛事日历与报名入口</div>
+                </div>
+            </a>
+            <a class="link-item" href="https://www.ahotu.com/zh/calendar/trail-running/china" target="_blank">
+                <div class="link-icon">&#x1F30F;</div>
+                <div class="link-info">
+                    <div class="link-name">Ahotu</div>
+                    <div class="link-desc">国际越野赛日历（中国站）</div>
+                </div>
+            </a>
+            <a class="link-item" href="https://live.utmb.world/zh-Hans/calendar" target="_blank">
+                <div class="link-icon">&#x1F3D4;</div>
+                <div class="link-info">
+                    <div class="link-name">UTMB Live</div>
+                    <div class="link-desc">UTMB 世界系列赛官方日历（全球）</div>
+                </div>
+            </a>
+            <a class="link-item" href="https://www.torxtrail.com/" target="_blank">
+                <div class="link-icon">&#x26F0;&#xFE0F;</div>
+                <div class="link-info">
+                    <div class="link-name">TORX®</div>
+                    <div class="link-desc">意大利奥斯塔谷系列（巨人之旅等）</div>
+                </div>
+            </a>
+            <a class="link-item" href="https://www.skyrunning.com/calendar/" target="_blank">
+                <div class="link-icon">&#x1F324;&#xFE0F;</div>
+                <div class="link-info">
+                    <div class="link-name">Skyrunning</div>
+                    <div class="link-desc">ISF 国际天空跑联合会官方日历</div>
+                </div>
+            </a>
+            <a class="link-item" href="https://www.ihuipao.com/race" target="_blank">
+                <div class="link-icon">&#x2764;</div>
+                <div class="link-info">
+                    <div class="link-name">爱汇跑</div>
+                    <div class="link-desc">赛事报名平台</div>
+                </div>
+            </a>
+            <a class="link-item" href="https://app.sport-china.cn/race/" target="_blank">
+                <div class="link-icon">&#x1F3C5;</div>
+                <div class="link-info">
+                    <div class="link-name">第一赛道</div>
+                    <div class="link-desc">城市体育赛事运营商</div>
+                </div>
+            </a>
+        </div>
+    </div>
+</div>
+
+<footer>
+    <p>数据来源：最酷、搜狐赛事日历、Ahotu、UTMB官方、跑IN中国等平台 | 更新时间：2026年11月12日</p>
+    <p style="margin-top:8px;">部分赛事日期和报名信息可能调整，请以各赛事官方公告为准</p>
+    <a class="repo-link" href="https://github.com/Nikiwang92/Trail-Running-calendar" target="_blank" rel="noopener">
+        <svg class="repo-icon" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.4 7.4 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A7.995 7.995 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+        <span>github.com/Nikiwang92/Trail-Running-calendar</span>
+    </a>
+    <div class="visit-stats" id="visitStats" hidden>
+        <span>累计浏览量 <b id="pvTotal">—</b></span>
+        <span class="vs-sep">·</span>
+        <span>当日浏览量 <b id="pvToday">—</b></span>
+    </div>
+</footer>
+
+<script>
+// 垫片：模拟 CommonJS 环境，让 _race_data.js 里的 module.exports = [...] 能工作
+var module = {exports: {}};
+</script>
+<script src="../../_race_data.js"></script>
+<script>
+const races = module.exports;
+
+// 收集所有唯一省份：大陆省份按赛事数降序；港澳台/海外 统一排到最后
+const HKMT = ['香港', '澳门', '台湾', '海外'];
+const provinceCounts = {};
+races.forEach(r => { if (r.province) provinceCounts[r.province] = (provinceCounts[r.province] || 0) + 1; });
+const provinces = Object.keys(provinceCounts).sort((a, b) => {
+    const ah = HKMT.includes(a), bh = HKMT.includes(b);
+    if (ah !== bh) return ah ? 1 : -1;
+    if (provinceCounts[b] !== provinceCounts[a]) return provinceCounts[b] - provinceCounts[a];
+    return a.localeCompare(b, 'zh-CN');
+});
+provinces.unshift('全部省份');
+
+const provinceBtns = document.querySelector('.province-nav');
+provinceBtns.innerHTML = '';
+
+const allBtn = document.createElement('button');
+allBtn.className = 'province-btn active';
+allBtn.dataset.province = 'all';
+allBtn.textContent = '全部省份';
+provinceBtns.appendChild(allBtn);
+
+provinces.filter(p => p !== '全部省份').forEach(province => {
+    const btn = document.createElement('button');
+    btn.className = 'province-btn';
+    btn.dataset.province = province;
+    btn.textContent = province;
+    provinceBtns.appendChild(btn);
+});
+
+// 年份筛选：从数据里取所有年份，升序（全部年份 + 2026 + 2027 …）
+const years = [...new Set(races.map(r => (r.date || '').slice(0, 4)).filter(y => /^\d{4}$/.test(y)))].sort();
+const yearNav = document.querySelector('.year-nav');
+yearNav.innerHTML = '';
+const yearAll = document.createElement('button');
+yearAll.className = 'year-btn active';
+yearAll.dataset.year = 'all';
+yearAll.textContent = '全部年份';
+yearNav.appendChild(yearAll);
+years.forEach(y => {
+    const b = document.createElement('button');
+    b.className = 'year-btn';
+    b.dataset.year = y;
+    b.textContent = y;
+    yearNav.appendChild(b);
+});
+
+const monthNames = {
+    1: { name: "一月 January", icon: "❄️" },
+    2: { name: "二月 February", icon: "🧧" },
+    3: { name: "三月 March", icon: "🌱" },
+    4: { name: "四月 April", icon: "🌸" },
+    5: { name: "五月 May", icon: "🌿" },
+    6: { name: "六月 June", icon: "☀️" },
+    7: { name: "七月 July", icon: "🔥" },
+    8: { name: "八月 August", icon: "⛰️" },
+    9: { name: "九月 September", icon: "🍂" },
+    10: { name: "十月 October", icon: "🍁" },
+    11: { name: "十一月 November", icon: "🌫️" },
+    12: { name: "十二月 December", icon: "🎿" },
+};
+
+const today = new Date('2026-11-12');
+
+function formatDate(dateStr) {
+    const d = new Date(dateStr);
+    return `${d.getMonth()+1}月${d.getDate()}日`;
+}
+
+function getStatusFromRace(race) {
+    if (race.status === 'cancelled') return 'cancelled';
+    // 按「赛程区间」判断：今天落在 [date, endDate] 之内 → 进行中
+    const start = new Date(race.date);
+    const end = new Date(race.endDate || race.date);
+    if (today < start) return 'upcoming';   // 还没开始
+    if (today > end) return 'past';         // 已经结束
+    return 'open';                          // 包含今天 → 进行中（单日赛当天也算）
+}
+
+function renderRaces(filteredRaces) {
+    const container = document.getElementById('raceContainer');
+    container.innerHTML = '';
+
+    const grouped = {};
+    filteredRaces.forEach(race => {
+        const month = new Date(race.date).getMonth() + 1;
+        if (!grouped[month]) grouped[month] = [];
+        grouped[month].push(race);
+    });
+
+    const sortedMonths = Object.keys(grouped).map(Number).sort((a,b) => a - b);
+
+    if (sortedMonths.length === 0) {
+        document.getElementById('noResults').style.display = 'block';
+        return;
+    }
+    document.getElementById('noResults').style.display = 'none';
+
+    sortedMonths.forEach(month => {
+        const section = document.createElement('div');
+        section.className = 'month-section';
+
+        const mi = monthNames[month];
+        section.innerHTML = `
+            <div class="month-header">
+                <span class="month-icon">${mi.icon}</span>
+                <span class="month-title">${mi.name}</span>
+                <span class="month-count">${grouped[month].length} 场</span>
+            </div>
+        `;
+
+        const grid = document.createElement('div');
+        grid.className = 'race-grid';
+
+        grouped[month].sort((a,b) => new Date(a.date) - new Date(b.date)).forEach(race => {
+            const status = getStatusFromRace(race);
+            const card = document.createElement('div');
+            card.className = `race-card ${status === 'past' ? 'past' : ''} ${status === 'cancelled' ? 'cancelled' : ''}`;
+
+            let dateText = formatDate(race.date);
+            if (race.endDate) {
+                dateText += ` - ${formatDate(race.endDate)}`;
+            }
+
+            let tagsHTML = '';
+            if (race.tags.includes('utmb')) tagsHTML += '<span class="tag tag-utmb">UTMB</span>';
+            if (race.tags.includes('torx')) tagsHTML += '<span class="tag tag-torx">TORX</span>';
+            if (race.tags.includes('skyrunning')) tagsHTML += '<span class="tag tag-skyrunning">Skyrunning</span>';
+            if (race.tags.includes('golden')) tagsHTML += '<span class="tag tag-golden">黄金联赛</span>';
+            if (race.tags.includes('itra')) tagsHTML += '<span class="tag tag-itra">ITRA</span>';
+
+            let statusTagHTML = '';
+            if (status === 'past') {
+                statusTagHTML = '<span class="tag tag-status-done">已结束</span>';
+            } else if (status === 'cancelled') {
+                statusTagHTML = '<span class="tag tag-status-cancelled">已取消</span>';
+            } else if (status === 'upcoming') {
+                statusTagHTML = '<span class="tag tag-status-upcoming">未开始</span>';
+            } else if (status === 'open') {
+                statusTagHTML = '<span class="tag tag-status-open">进行中</span>';
+            } else {
+                statusTagHTML = '<span class="tag tag-status-closed">已关闭</span>';
+            }
+
+            let distHTML = '';
+            if (race.distances && race.distances.length) {
+                // 按距离降序排序（100K → 50K → 30K → ...）
+                const sortedDistances = [...race.distances].sort((a, b) => {
+                    const av = parseInt(typeof a === 'object' ? a.d : a) || 0;
+                    const bv = parseInt(typeof b === 'object' ? b.d : b) || 0;
+                    return bv - av;
+                });
+                const distItems = sortedDistances.map(d => {
+                    if (typeof d === 'object') {
+                        const parts = [];
+                        if (d.d) parts.push(`🏃${d.d}`);
+                        if (d.climb) parts.push(`⛰️${d.climb}`);
+                        if (d.time) parts.push(`⏱️${d.time}`);
+                        return `<div class="dist-item">${parts.join(' ')}</div>`;
+                    }
+                    return `<div class="dist-item">🏃${d}</div>`;
+                }).join('');
+                distHTML = `<div class="race-meta-item dist-list"><span class="icon">📏</span><div class="dist-col">${distItems}</div></div>`;
+            }
+
+            let linkHTML = '';
+            if (race.link) {
+                linkHTML = `<a href="${race.link}" target="_blank" rel="noopener" style="display:inline-block;margin-top:8px;font-size:0.8rem;color:var(--red);text-decoration:none;font-weight:700;">查看详情 →</a>`;
+            }
+            let wechatHTML = '';
+            if (race.wechat) {
+                wechatHTML = `<div class="race-wechat"><span class="wechat-icon">💬</span>公众号：<span class="wechat-name">${race.wechat}</span></div>`;
+            }
+
+            // 报名截止（来自列表卡片；未过截止时间 → 报名中）
+            let regHTML = '';
+            if (race.regDeadline) {
+                const dl = new Date(race.regDeadline.replace(' ', 'T'));
+                if (!isNaN(dl)) {
+                    const open = dl >= today;
+                    const pad = n => String(n).padStart(2, '0');
+                    const dlText = `${dl.getMonth() + 1}月${dl.getDate()}日 ${pad(dl.getHours())}:${pad(dl.getMinutes())}`;
+                    regHTML = `<div class="race-meta-item"><span class="icon">📝</span> 报名截止：${dlText} `
+                        + `<span class="tag ${open ? 'tag-reg-open' : 'tag-reg-closed'}">${open ? '报名中' : '已截止'}</span></div>`;
+                }
+            }
+
+            card.innerHTML = `
+                ${status === 'past' ? '<span class="past-label">已结束</span>' : ''}
+                <span class="race-date-badge">${dateText}</span>
+                <div class="race-name">
+                    ${race.name}
+                    ${statusTagHTML}
+                </div>
+                <div class="race-meta">
+                    <div class="race-meta-item"><span class="icon">📍</span> ${race.province}·${race.city}</div>
+                    ${regHTML}
+                    ${distHTML}
+                </div>
+                <div class="race-tags">${tagsHTML}</div>
+                ${wechatHTML}
+                ${linkHTML}
+            `;
+
+            grid.appendChild(card);
+        });
+
+        section.appendChild(grid);
+        container.appendChild(section);
+    });
+}
+
+function updateStats() {
+    document.getElementById('totalCount').textContent = races.length;
+    const provincesSet = new Set(races.map(r => r.province));
+    document.getElementById('provinceCount').textContent = provincesSet.size;
+    // 状态计数：按「赛程区间」实时算（含今天＝进行中）
+    const byStatus = { upcoming: 0, open: 0, past: 0 };
+    races.forEach(r => {
+        const s = getStatusFromRace(r);
+        if (byStatus[s] !== undefined) byStatus[s]++;
+    });
+    document.getElementById('upcomingCount').textContent = byStatus.upcoming;
+    const cnt = (id, n) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = n;
+    };
+    cnt('cntUpcoming', byStatus.upcoming);
+    cnt('cntOpen', byStatus.open);
+    cnt('cntPast', byStatus.past);
+}
+
+function groupActive(group) {
+    const nav = document.querySelector(`.filter-nav[data-group="${group}"]`);
+    return [...nav.querySelectorAll('.filter-btn.active')].map(b => b.dataset.filter);
+}
+
+function applyFilters() {
+    const searchTerm = (document.getElementById('searchInput').value || '').toLowerCase().trim();
+    // 状态行：单选，值 ∈ {all, upcoming, past}
+    const statusVal = groupActive('status')[0] || 'all';
+    // 标签行：多选，"全部" 时视为无标签限制
+    const tagSel = groupActive('tag').filter(f => f !== 'all');
+    // 距离行：多选，"全部距离" 时视为无距离限制
+    const distSel = groupActive('dist').filter(f => f !== 'all');
+    const activeYear = document.querySelector('.year-btn.active').dataset.year;
+    const activeMonth = document.querySelector('.month-btn.active').dataset.month;
+    const activeProvince = document.querySelector('.province-btn.active').dataset.province;
+
+    let filtered = races.filter(race => {
+        const name = (race.name || '').toLowerCase();
+        const province = (race.province || '').toLowerCase();
+        const city = (race.city || '').toLowerCase();
+        const dists = race.distances || [];
+        const tags = race.tags || [];
+        const distStr = dists.map(d => (typeof d === 'object' ? d.d : d)).join(' ').toLowerCase();
+
+        if (searchTerm &&
+            !(name.includes(searchTerm) || province.includes(searchTerm) ||
+              city.includes(searchTerm) || distStr.includes(searchTerm))) {
+            return false;
+        }
+
+        if (statusVal !== 'all' && getStatusFromRace(race) !== statusVal) return false;
+
+        if (tagSel.length) {
+            const ok = tagSel.some(f => tags.includes(f));
+            if (!ok) return false;
+        }
+        if (distSel.length) {
+            const km = dists.map(d => parseInt(typeof d === 'object' ? d.d : d) || 0);
+            const ok = distSel.some(f => {
+                const min = f === '168k' ? 168 : f === '100k' ? 100 : 50;
+                return km.some(v => v >= min);
+            });
+            if (!ok) return false;
+        }
+        return true;
+    });
+
+    if (activeYear !== 'all') {
+        filtered = filtered.filter(race => (race.date || '').startsWith(activeYear));
+    }
+
+    if (activeMonth !== 'all') {
+        const m = parseInt(activeMonth);
+        filtered = filtered.filter(race => (new Date(race.date).getMonth() + 1) === m);
+    }
+
+    if (activeProvince !== 'all') {
+        filtered = filtered.filter(race => race.province === activeProvince);
+    }
+
+    renderRaces(filtered);
+    if (typeof updateFilterBadge === 'function') updateFilterBadge();
+}
+
+const searchInput = document.getElementById('searchInput');
+searchInput.addEventListener('input', applyFilters);
+searchInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); applyFilters(); }
+});
+
+// 每行独立：状态行单选，标签行多选；每行都有“全部”，选“全部”即该行只保留全部
+document.querySelectorAll('.filter-nav').forEach(nav => {
+    const single = nav.dataset.group === 'status';
+    const allBtn = nav.querySelector('.filter-btn[data-filter="all"]');
+    nav.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.addEventListener('click', function () {
+            const f = this.dataset.filter;
+            if (single) {
+                // 单选：清掉本行其他，只留自己
+                nav.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+            } else if (f === 'all') {
+                nav.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+            } else {
+                if (allBtn) allBtn.classList.remove('active');
+                this.classList.toggle('active');
+                // 一个标签都没选 → 回到“全部”
+                if (!nav.querySelector('.filter-btn.active') && allBtn) allBtn.classList.add('active');
+            }
+            applyFilters();
+        });
+    });
+});
+
+document.querySelectorAll('.year-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+        document.querySelectorAll('.year-btn').forEach(b => b.classList.remove('active'));
+        this.classList.add('active');
+        applyFilters();
+    });
+});
+
+document.querySelectorAll('.month-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+        document.querySelectorAll('.month-btn').forEach(b => b.classList.remove('active'));
+        this.classList.add('active');
+        applyFilters();
+    });
+});
+
+document.querySelectorAll('.province-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+        document.querySelectorAll('.province-btn').forEach(b => b.classList.remove('active'));
+        this.classList.add('active');
+        applyFilters();
+    });
+});
+
+// ===== 筛选面板折叠 =====
+const filterToggle = document.getElementById('filterToggle');
+const filterPanel = document.getElementById('filterPanel');
+const ftState = document.getElementById('ftState');
+const ftArrow = document.getElementById('ftArrow');
+
+function activeFilterCount() {
+    let n = 0;
+    const st = document.querySelector('.filter-nav[data-group="status"] .filter-btn.active');
+    if (st && st.dataset.filter !== 'all') n++;
+    n += [...document.querySelectorAll('.filter-nav[data-group="tag"] .filter-btn.active')]
+        .filter(b => b.dataset.filter !== 'all').length;
+    n += [...document.querySelectorAll('.filter-nav[data-group="dist"] .filter-btn.active')]
+        .filter(b => b.dataset.filter !== 'all').length;
+    const yb = document.querySelector('.year-btn.active');
+    if (yb && yb.dataset.year !== 'all') n++;
+    const mb = document.querySelector('.month-btn.active');
+    if (mb && mb.dataset.month !== 'all') n++;
+    const pb = document.querySelector('.province-btn.active');
+    if (pb && pb.dataset.province !== 'all') n++;
+    return n;
+}
+
+function updateFilterBadge() {
+    const n = activeFilterCount();
+    const collapsed = filterPanel.classList.contains('collapsed');
+    if (collapsed) {
+        ftState.textContent = n ? `${n} 项筛选生效 · 点此展开` : '已收起 · 点此展开';
+    } else {
+        ftState.textContent = n ? `${n} 项筛选生效` : '';
+    }
+}
+
+function setFilterOpen(open) {
+    filterPanel.classList.toggle('collapsed', !open);
+    filterToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    ftArrow.textContent = open ? '▴' : '▾';
+    updateFilterBadge();
+    try { localStorage.setItem('filterOpen', open ? '1' : '0'); } catch (e) {}
+}
+
+filterToggle.addEventListener('click', function () {
+    setFilterOpen(filterPanel.classList.contains('collapsed'));
+});
+
+// 初始：恢复上次状态，默认展开（保持原样）
+let _initOpen = true;
+try { _initOpen = localStorage.getItem('filterOpen') !== '0'; } catch (e) {}
+setFilterOpen(_initOpen);
+
+updateStats();
+applyFilters();
+</script>
+
+<button id="backToTop" title="返回顶部">↑</button>
+
+<script>
+var btn = document.getElementById('backToTop');
+if (btn) {
+    btn.addEventListener('click', function() {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+}
+
+// 浏览量：累计 + 当日（当日按北京时间取 key）。只统计线上访问，
+// file:// 打开本地预览时不计数，避免污染；服务不可用则整行隐藏。
+(function () {
+    if (!/^https?:$/.test(location.protocol)) return;
+    var box = document.getElementById('visitStats');
+    if (!box) return;
+    var NS = 'nikiwang92-trailrun-calendar';
+    var day = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Shanghai' });
+    var hit = function (key) {
+        return fetch('https://abacus.jasoncameron.dev/hit/' + NS + '/' + key)
+            .then(function (r) { return r.json(); })
+            .catch(function () { return null; });
+    };
+    Promise.all([hit('total'), hit('d-' + day)]).then(function (res) {
+        var total = res[0], today = res[1];
+        if (!total && !today) return;
+        var put = function (id, v) {
+            var el = document.getElementById(id);
+            if (el && v != null) el.textContent = Number(v).toLocaleString();
+        };
+        if (total) put('pvTotal', total.value);
+        if (today) put('pvToday', today.value);
+        box.hidden = false;
+    });
+})();
+</script>
+
+</body>
+</html>

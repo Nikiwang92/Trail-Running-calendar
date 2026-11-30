@@ -1,0 +1,1399 @@
+/* ══════════════════════════════════════════════════════════════════
+   像素动漫 · Pixel Anime
+   结构：不是网格卡片流，而是**一整套 JRPG 界面**——
+   · 首屏 = 标题画面：深紫 8px 网格、金色标题、三格状态条、闪烁光标；
+   · 正文 = 游戏 HUD：左侧一块常驻「菜单面板」（搜索 + 状态/标签/年份/
+     月份/省份全部竖着排），右侧是竖排「任务日志」；
+   · 每条赛事 = 一扇像素窗口：深紫标题栏（日期）+ 浅色窗体（名称/信息/
+     组别），四角像素方块只在 hover 时点亮闪烁。
+   全程零圆角、零渐变、零模糊、75ms linear —— 像素风不允许"顺滑"。
+   ══════════════════════════════════════════════════════════════════ */
+
+:root {
+    --font: ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'Courier New',
+            'PingFang SC', 'Microsoft YaHei', monospace;
+    --bg: #ece9f6;
+    --fg: #1a1040;
+    --ink-2: #4a3d7c;
+    --ink-3: #7f75a6;
+
+    --c1: #4a90d9;
+    --c2: #50c878;
+    --c3: #d8a80e;
+    --card-bg: #f7f5fd;
+    --ok: #2f8f52;
+
+    --purple: #2d1b69;
+    --deep: #1a1040;
+    --dialog: #1a1038;
+    /* 筛选器面板：浅底，深色文字，和正文卡片同亮度等级 */
+    --panel-bg: #fbfaff;
+    --px-blue: #4a90d9;
+    --px-gold: #ffd93d;
+    --px-green: #50c878;
+    --px-red: #ff6b6b;
+    --px-olive: #a98d16;
+    --px-text: #e0e0ff;
+
+    --shadow-1: 3px 3px 0 var(--deep);
+    --shadow-2: 5px 5px 0 var(--deep);
+    --shadow-3: 7px 7px 0 var(--px-blue);
+
+    --radius: 0;
+    --container-w: 100%;
+    /* 左右留白：随视口增长，宽屏下不贴边 */
+    --edge: clamp(56px, 6vw, 220px);
+    --container-pad: 34px var(--edge) 64px;
+    /* 像素方块统一高度：标签 / 组别 / 按钮 / 月份徽标共用一条基线 */
+    --box-h: 26px;
+    --card-gap: 26px;
+    --step: 75ms linear;
+    /* 越野跑者落后吃豆人的距离（锚点距左缘）；精灵墨迹右缘 = 锚点 + 48px */
+    --lag: 130px;
+    /* 吃空遮罩宽度 = 嘴（吃豆人右缘）到跑者右缘的固定间距 40 + 130 - 48 = 122px */
+    --eat-w: 122px;
+    /* 终点拱门到右缘的留白 */
+    --arch-gap: 96px;
+}
+
+/* 纸面：8px 像素网格（硬边 1px 线，不是渐变） */
+body {
+    background-color: var(--bg);
+    background-image:
+        linear-gradient(rgba(26, 16, 64, 0.055) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(26, 16, 64, 0.055) 1px, transparent 1px);
+    background-size: 8px 8px, 8px 8px;
+    background-attachment: fixed;
+    color: var(--fg);
+}
+
+/* 主滚动条像素化。只用 -webkit- 伪元素：Chrome/Edge 一旦看到标准的
+   scrollbar-width / scrollbar-color 就会忽略 ::-webkit-scrollbar，
+   所以这里不写那两个属性，Firefox 退回系统样式即可 */
+html::-webkit-scrollbar { width: 12px; height: 12px; }
+html::-webkit-scrollbar-track {
+    background: #ddd8f2;
+    border-left: 2px solid #b9b0dd;
+}
+html::-webkit-scrollbar-thumb {
+    /* 硬边格子：不给圆角，外加一圈深紫描边 + 内嵌蓝线，像一节一节的像素块 */
+    background: var(--purple);
+    border: 2px solid var(--deep);
+    border-radius: 0;
+    box-shadow: inset 0 0 0 2px var(--px-blue);
+}
+html::-webkit-scrollbar-thumb:hover { background: var(--px-blue); }
+html::-webkit-scrollbar-corner { background: #ddd8f2; }
+
+/* 选中文字：亮黄块 + 深紫字，跟标签同一套配色 */
+::selection { background: var(--px-gold); color: var(--deep); }
+::-moz-selection { background: var(--px-gold); color: var(--deep); }
+
+/* 键盘焦点：默认 outline 是圆角蓝色光晕，换成硬边虚线框 */
+:focus-visible {
+    outline: 3px dashed var(--px-gold);
+    outline-offset: 2px;
+}
+/* 搜索框已有自己的 focus 样式（实线金边），不再叠虚线 */
+.search-box:focus-visible { outline: none; }
+
+/* ── 标题画面 ───────────────────────────────────────────────── */
+.hero {
+    position: relative;
+    width: 100%;
+    margin: 0;
+    /* 底部 72px：副标题底边距 hero 底 78px，跑者头顶 70px → 只留 8px 空隙 */
+    padding: 14px var(--edge) 72px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    row-gap: 0;
+    align-items: end;
+    overflow: hidden;
+    isolation: isolate;
+    color: var(--px-text);
+    background-color: var(--purple);
+    /* 四层：8px 网格（横竖）+ 吃空遮罩 + 底部豆子轨道（4px 硬边方块，间隔 24px） */
+    background-image:
+        linear-gradient(rgba(224, 224, 255, 0.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(224, 224, 255, 0.08) 1px, transparent 1px),
+        linear-gradient(var(--purple), var(--purple)),
+        linear-gradient(90deg, rgba(255, 217, 61, 0.55) 0 4px, transparent 4px 24px);
+    /* 遮罩宽 = 跑者落后距离，跟着吃豆人一起扫过 → 吃过的豆子消失，跑到跑者背后才复原 */
+    background-size: 8px 8px, 8px 8px, var(--eat-w) 4px, 24px 4px;
+    /* 豆子轨道对齐吃豆人嘴的中线（吃豆人 bottom 6 + 半高 20 = 26px，豆子 4px 高居中） */
+    background-position: 0 0, 0 0, calc(-16px - var(--eat-w)) calc(100% - 24px),
+        0 calc(100% - 24px);
+    background-repeat: repeat, repeat, no-repeat, repeat-x;
+    animation: pxEat 12s linear infinite;
+    border: 0;
+    border-bottom: 6px solid var(--deep);
+    border-radius: 0;
+}
+/* 沿线风景：像素树 + 云（8px 方块堆出来的剪影，不挡吃豆人） */
+.hero::before {
+    content: '';
+    position: absolute;
+    left: 6%;
+    bottom: 18px;
+    z-index: 1;
+    width: 8px;
+    height: 8px;
+    pointer-events: none;
+    /* 树 1 的树干用元素自身的背景画：零偏移的 box-shadow 浏览器不会渲染 */
+    background: #6b4a00;
+    box-shadow:
+        /* 树 1：五格宽三层针叶 */
+        -16px -8px 0 var(--px-green), -8px -8px 0 var(--px-green), 0 -8px 0 var(--px-green),
+        8px -8px 0 var(--px-green), 16px -8px 0 var(--px-green),
+        -8px -16px 0 var(--px-green), 0 -16px 0 var(--px-green), 8px -16px 0 var(--px-green),
+        0 -24px 0 var(--px-green),
+        /* 树 2 */
+        240px 0 0 #6b4a00,
+        224px -8px 0 var(--px-green), 232px -8px 0 var(--px-green), 240px -8px 0 var(--px-green),
+        248px -8px 0 var(--px-green), 256px -8px 0 var(--px-green),
+        232px -16px 0 var(--px-green), 240px -16px 0 var(--px-green), 248px -16px 0 var(--px-green),
+        240px -24px 0 var(--px-green),
+        /* 树 3 */
+        520px 0 0 #6b4a00,
+        504px -8px 0 var(--px-green), 512px -8px 0 var(--px-green), 520px -8px 0 var(--px-green),
+        528px -8px 0 var(--px-green), 536px -8px 0 var(--px-green),
+        512px -16px 0 var(--px-green), 520px -16px 0 var(--px-green), 528px -16px 0 var(--px-green),
+        520px -24px 0 var(--px-green),
+        /* 云 1：上两格 + 下五格 */
+        140px -64px 0 rgba(224, 224, 255, 0.24), 148px -64px 0 rgba(224, 224, 255, 0.24),
+        132px -72px 0 rgba(224, 224, 255, 0.24), 140px -72px 0 rgba(224, 224, 255, 0.24),
+        148px -72px 0 rgba(224, 224, 255, 0.24), 156px -72px 0 rgba(224, 224, 255, 0.24),
+        164px -72px 0 rgba(224, 224, 255, 0.24),
+        /* 云 2：三格帽 + 七格底 */
+        400px -88px 0 rgba(224, 224, 255, 0.2), 408px -88px 0 rgba(224, 224, 255, 0.2),
+        416px -88px 0 rgba(224, 224, 255, 0.2),
+        392px -96px 0 rgba(224, 224, 255, 0.2), 400px -96px 0 rgba(224, 224, 255, 0.2),
+        408px -96px 0 rgba(224, 224, 255, 0.2), 416px -96px 0 rgba(224, 224, 255, 0.2),
+        424px -96px 0 rgba(224, 224, 255, 0.2), 432px -96px 0 rgba(224, 224, 255, 0.2),
+        440px -96px 0 rgba(224, 224, 255, 0.2),
+        /* 云 3 */
+        700px -60px 0 rgba(224, 224, 255, 0.18), 708px -60px 0 rgba(224, 224, 255, 0.18),
+        692px -68px 0 rgba(224, 224, 255, 0.18), 700px -68px 0 rgba(224, 224, 255, 0.18),
+        708px -68px 0 rgba(224, 224, 255, 0.18), 716px -68px 0 rgba(224, 224, 255, 0.18),
+        724px -68px 0 rgba(224, 224, 255, 0.18);
+}
+/* 吃豆人：切角方块身体（8px 像素圆），沿底部豆子轨道从左跑到右 */
+.hero .geo-deco.tri {
+    display: block;
+    position: absolute;
+    left: 0;
+    bottom: 6px;
+    width: 40px;
+    height: 40px;
+    margin: 0;
+    padding: 0;
+    border: 0 none;
+    background: var(--px-gold);
+    filter: none;
+    z-index: 2;
+    clip-path: polygon(
+        8px 0, 32px 0, 32px 8px, 40px 8px, 40px 32px, 32px 32px,
+        32px 40px, 8px 40px, 8px 32px, 0 32px, 0 8px, 8px 8px
+    );
+    animation: pxRun 12s linear infinite;
+}
+/* 眼睛：一格深紫，在嘴的斜上方 */
+.hero .geo-deco.tri::before {
+    content: '';
+    position: absolute;
+    left: 22px;
+    top: 7px;
+    width: 7px;
+    height: 7px;
+    background: var(--deep);
+}
+/* 嘴：右侧一个楔形缺口，上下颌分开（高度逐帧硬切，不是横向拉长） */
+.hero .geo-deco.tri::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    top: 50%;
+    width: 22px;
+    height: 8px;
+    transform: translateY(-50%);
+    background: var(--purple);
+    clip-path: polygon(0 50%, 100% 0, 100% 100%);
+    animation: pxChomp 0.34s steps(1, end) infinite;
+}
+/* 越野跑者：7 列 × 8 行 × 8px（56×64）四帧跑姿；
+   元素整体比吃豆人左移 --lag → 它与嘴之间就是吃空的豆子，身后（右侧）豆子复原 */
+.hero::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    bottom: 62px;
+    width: 8px;
+    height: 8px;
+    z-index: 2;
+    pointer-events: none;
+    background: transparent;
+    margin-left: calc(-1 * var(--lag));
+    box-shadow:
+        16px 0px 0 #ffd93d,
+        24px 0px 0 #ffd93d,
+        32px 0px 0 #ffd93d,
+        16px 8px 0 #ffd93d,
+        24px 8px 0 #ffd93d,
+        32px 8px 0 #ffd93d,
+        40px 8px 0 #ffd93d,
+        8px 16px 0 #4a90d9,
+        16px 16px 0 #ffd9a0,
+        24px 16px 0 #ffd9a0,
+        32px 16px 0 #ffd9a0,
+        40px 16px 0 #1a1040,
+        8px 24px 0 #4a90d9,
+        16px 24px 0 #4a90d9,
+        24px 24px 0 #ff6b6b,
+        32px 24px 0 #ff6b6b,
+        40px 24px 0 #ff6b6b,
+        8px 32px 0 #4a90d9,
+        16px 32px 0 #4a90d9,
+        24px 32px 0 #ff6b6b,
+        32px 32px 0 #ffd9a0,
+        40px 32px 0 #ffd9a0,
+        16px 40px 0 #50c878,
+        24px 40px 0 #50c878,
+        32px 40px 0 #50c878,
+        16px 48px 0 #ffd9a0,
+        40px 48px 0 #ffd9a0,
+        8px 56px 0 #ffffff,
+        16px 56px 0 #ffffff,
+        40px 56px 0 #ffffff;
+    /* 跑：与吃豆人同频同起点，只靠 margin-left 落后；步：0.64s 一个满步周期（≈3 步/秒） */
+    animation:
+        pxRun 12s linear infinite,
+        pxStride 0.64s steps(1, end) infinite;
+}
+/* 越野跑者步态：contact → pass → contact2 → pass2（左右腿交替支撑），硬切不插值 */
+
+.hero h1 {
+    position: relative;
+    z-index: 2;
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: center;
+    width: max-content;
+    /* 原文「全国山地越野」在只读的 index.html 里，用 ::before 重绘成「山地越野」；
+       原来的 <br> 在伪元素改成块级后只剩空行，直接隐藏 */
+    font-size: 0;
+    font-weight: 700;
+    line-height: 1.05;
+    letter-spacing: 0.04em;
+    text-align: left;
+    text-transform: uppercase;
+    color: #ffffff;
+    text-shadow: 4px 4px 0 var(--deep);
+}
+.hero h1 br { display: none; }
+.hero h1::before {
+    content: '山地越野';
+    display: block;
+    font-size: clamp(1.75rem, 3.4vw, 2.8rem);
+    line-height: 1.05;
+    letter-spacing: 0.04em;
+}
+/* 同字号，右移错开一行 → 阶梯 */
+.hero h1 .accent {
+    display: block;
+    width: max-content;
+    background: none;
+    color: var(--px-gold);
+    padding: 0;
+    margin: 2px 0 0 1.15em;
+    font-size: clamp(1.75rem, 3.4vw, 2.8rem);
+    line-height: 1.05;
+    letter-spacing: 0.04em;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    transform: none;
+    text-shadow: 4px 4px 0 #6b4a00;
+}
+/* 副标题末尾的像素光标 */
+.hero h1 .accent::after {
+    content: '';
+    display: inline-block;
+    width: 0.4em;
+    height: 0.4em;
+    margin-left: 0.3em;
+    vertical-align: 0.04em;
+    background: var(--px-gold);
+    animation: pxBlink 1.05s steps(1) infinite;
+}
+.hero h1:hover .accent { color: #fff2a8; }
+
+.hero p {
+    position: relative;
+    z-index: 2;
+    grid-column: 1;
+    grid-row: 3;
+    justify-self: start;
+    margin-top: 12px;
+    /* 原文「Trail Running Events 2026」在只读的 index.html 里；
+       2026 不要了，所以正文隐藏、用 ::before 重绘 */
+    font-size: 0;
+    font-weight: 700;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: rgba(224, 224, 255, 0.52);
+}
+.hero p::before {
+    content: 'TRAIL RUNNING EVENTS';
+    font-size: 0.68rem;
+}
+.hero p::after {
+    content: '\258E';
+    display: inline-block;
+    margin-left: 0.6em;
+    font-size: 0.68rem;
+    color: var(--px-gold);
+    animation: pxBlink 1.05s steps(1) infinite;
+}
+
+/* 三格状态条：HP / MP / EXP —— 放在左侧副标题上方，
+   自身不定位，好让 ::before/::after 的终点拱门以 .hero 为参照。
+   z-index 必须留 auto：否则栅格子项会自建层叠上下文，把拱门两层都锁在
+   跑者（z-index 2）的同一层，远处的柱子就没法被跑者挡住 */
+.stats-bar {
+    position: static;
+    z-index: auto;
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: start;
+    align-self: start;
+    margin: 6px 0 0;
+    display: flex;
+    gap: 0;
+    padding: 0;
+    background: var(--dialog);
+    border: 3px solid var(--px-blue);
+    border-radius: 0;
+    box-shadow: 5px 5px 0 var(--deep);
+}
+/* 终点拱门：人从门里穿过去的透视。
+   跑者头顶距 hero 底 70px，梁底沿压在 78px —— 只留 8px 空隙，贴着人头过去。
+   右侧立柱在近端：三格宽（两格橄榄 + 一格金边）、贴地、实色，压在跑者前面（z-index 3）；
+   左侧立柱在远端：同样三格宽，但整体压暗、贴近地面 —— 退进景深里（z-index 1）。
+   横梁 = 2 格红白棋盘 + 1 格金色顶沿，中段上拱一格，左半段压暗。
+   全部负偏移，从右下锚点往左上长 */
+.stats-bar::before {
+    content: '';
+    position: absolute;
+    right: var(--arch-gap);
+    bottom: 6px;
+    z-index: 1;
+    width: 8px;
+    height: 8px;
+    pointer-events: none;
+    background: transparent;
+    box-shadow:
+        /* 远端立柱 i=13,14,15（x -112/-120/-128）：三格宽、压暗 */
+        -128px 0px 0 #5c4200, -120px 0px 0 #7a6510, -112px 0px 0 #b89412, -128px -8px 0 #5c4200,
+        -120px -8px 0 #7a6510, -112px -8px 0 #b89412, -128px -16px 0 #5c4200, -120px -16px 0 #7a6510,
+        -112px -16px 0 #b89412, -128px -24px 0 #5c4200, -120px -24px 0 #7a6510, -112px -24px 0 #b89412,
+        -128px -32px 0 #5c4200, -120px -32px 0 #7a6510, -112px -32px 0 #b89412, -128px -40px 0 #5c4200,
+        -120px -40px 0 #7a6510, -112px -40px 0 #b89412, -128px -48px 0 #5c4200, -120px -48px 0 #7a6510,
+        -112px -48px 0 #b89412, -128px -56px 0 #5c4200, -120px -56px 0 #7a6510, -112px -56px 0 #b89412,
+        -128px -64px 0 #5c4200, -120px -64px 0 #7a6510, -112px -64px 0 #b89412,
+        /* 横梁：2 格红白棋盘 + 1 格金顶沿；中段上拱一格，左半段压暗 */
+        -8px -72px 0 var(--px-red), -8px -80px 0 #f7f5fd, -8px -88px 0 var(--px-gold), -16px -72px 0 var(--px-red),
+        -16px -80px 0 #f7f5fd, -16px -88px 0 var(--px-gold), -24px -72px 0 #f7f5fd, -24px -80px 0 var(--px-red),
+        -24px -88px 0 var(--px-gold), -32px -72px 0 #f7f5fd, -32px -80px 0 var(--px-red), -32px -88px 0 var(--px-gold),
+        -40px -72px 0 var(--px-red), -40px -80px 0 #f7f5fd, -40px -88px 0 var(--px-gold), -48px -80px 0 var(--px-red),
+        -48px -88px 0 #f7f5fd, -48px -96px 0 var(--px-gold), -56px -80px 0 #f7f5fd, -56px -88px 0 var(--px-red),
+        -56px -96px 0 var(--px-gold), -64px -80px 0 #f7f5fd, -64px -88px 0 var(--px-red), -64px -96px 0 var(--px-gold),
+        -72px -80px 0 #c8524f, -72px -88px 0 #ded9ea, -72px -96px 0 #c9a92c, -80px -80px 0 #c8524f,
+        -80px -88px 0 #ded9ea, -80px -96px 0 #c9a92c, -88px -80px 0 #ded9ea, -88px -88px 0 #c8524f,
+        -88px -96px 0 #c9a92c, -96px -72px 0 #ded9ea, -96px -80px 0 #c8524f, -96px -88px 0 #c9a92c,
+        -104px -72px 0 #c8524f, -104px -80px 0 #ded9ea, -104px -88px 0 #c9a92c, -112px -72px 0 #c8524f,
+        -112px -80px 0 #ded9ea, -112px -88px 0 #c9a92c, -120px -72px 0 #ded9ea, -120px -80px 0 #c8524f,
+        -120px -88px 0 #c9a92c, -128px -72px 0 #ded9ea, -128px -80px 0 #c8524f, -128px -88px 0 #c9a92c
+}
+/* 近端立柱（右）：三格宽、贴地、实色，z-index 3 压住跑者 → 人从柱前穿过 */
+.stats-bar::after {
+    content: '';
+    position: absolute;
+    right: var(--arch-gap);
+    bottom: 6px;
+    z-index: 3;
+    width: 8px;
+    height: 8px;
+    pointer-events: none;
+    background: transparent;
+    box-shadow:
+        -8px 0px 0 var(--px-olive), -16px 0px 0 var(--px-olive), -24px 0px 0 var(--px-gold), -8px -8px 0 var(--px-olive),
+        -16px -8px 0 var(--px-olive), -24px -8px 0 var(--px-gold), -8px -16px 0 var(--px-olive), -16px -16px 0 var(--px-olive),
+        -24px -16px 0 var(--px-gold), -8px -24px 0 var(--px-olive), -16px -24px 0 var(--px-olive), -24px -24px 0 var(--px-gold),
+        -8px -32px 0 var(--px-olive), -16px -32px 0 var(--px-olive), -24px -32px 0 var(--px-gold), -8px -40px 0 var(--px-olive),
+        -16px -40px 0 var(--px-olive), -24px -40px 0 var(--px-gold), -8px -48px 0 var(--px-olive), -16px -48px 0 var(--px-olive),
+        -24px -48px 0 var(--px-gold), -8px -56px 0 var(--px-olive), -16px -56px 0 var(--px-olive), -24px -56px 0 var(--px-gold),
+        -8px -64px 0 var(--px-olive), -16px -64px 0 var(--px-olive), -24px -64px 0 var(--px-gold)
+}
+.stat-item {
+    padding: 8px 16px 7px;
+    background: none;
+    border: 0;
+    border-left: 2px solid #352a6b;
+    border-radius: 0;
+    box-shadow: none;
+    color: var(--px-text);
+    text-align: left;
+    transition: background-color var(--step);
+}
+.stat-item:first-child { border-left: 0; }
+.stat-item:hover { background: rgba(74, 144, 217, 0.16); }
+.stat-num {
+    display: block;
+    font-size: 1.45rem;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0.04em;
+    color: var(--px-gold);
+    font-variant-numeric: tabular-nums;
+}
+.stat-label {
+    margin-top: 6px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: rgba(224, 224, 255, 0.85);
+}
+/* 分段条：不是数据，是状态装饰 */
+.stat-item::after {
+    content: '';
+    display: block;
+    height: 5px;
+    margin-top: 7px;
+    background-image: repeating-linear-gradient(90deg, currentColor 0 6px, transparent 6px 10px);
+    opacity: 0.85;
+}
+.stat-item:nth-child(1)::after { color: var(--px-red); }
+.stat-item:nth-child(2)::after { color: var(--px-blue); }
+.stat-item:nth-child(3)::after { color: var(--px-green); }
+
+/* ── 游戏 HUD：左菜单 / 右日志 ─────────────────────────────── */
+.container {
+    position: relative;
+    max-width: var(--container-w);
+    margin: 0 auto;
+    padding: var(--container-pad);
+    display: grid;
+    grid-template-columns: 252px minmax(0, 1fr);
+    column-gap: 36px;
+    align-items: start;
+}
+
+/* 版头下沿挂一枚奖牌：缎带从 hero 底边垂下来，落到左侧留白正中。
+   9 列 × 13 行 × 8px = 72×104，墨迹横向占 x 0~64（中心 32px），
+   所以 left 减 32 让它居中；top -8 让缎带钻到版头底边下面 */
+.container::before {
+    content: '';
+    position: absolute;
+    top: -8px;
+    left: calc(var(--edge) / 2 - 32px);
+    width: 8px;
+    height: 8px;
+    pointer-events: none;
+    background: transparent;
+    box-shadow:
+        /* 缎带：两条斜带左右岔开，红白相间，收束到金结 */
+        0 0 0 #e04b4b, 8px 0 0 #f7f5fd, 56px 0 0 #f7f5fd, 64px 0 0 #e04b4b,
+        8px 8px 0 #e04b4b, 16px 8px 0 #f7f5fd, 48px 8px 0 #f7f5fd, 56px 8px 0 #e04b4b,
+        16px 16px 0 #e04b4b, 24px 16px 0 #f7f5fd, 40px 16px 0 #f7f5fd, 48px 16px 0 #e04b4b,
+        24px 24px 0 var(--px-olive), 32px 24px 0 var(--px-olive), 40px 24px 0 var(--px-olive),
+        24px 32px 0 var(--px-gold), 32px 32px 0 var(--px-gold), 40px 32px 0 var(--px-gold),
+        /* 金盘 9 宽 × 8 高：外圈暗金描边，盘面亮金 */
+        16px 40px 0 var(--px-olive), 24px 40px 0 var(--px-olive), 32px 40px 0 var(--px-olive),
+        40px 40px 0 var(--px-olive), 48px 40px 0 var(--px-olive),
+        8px 48px 0 var(--px-olive), 16px 48px 0 var(--px-gold), 24px 48px 0 var(--px-gold),
+        32px 48px 0 var(--px-gold), 40px 48px 0 var(--px-gold), 48px 48px 0 var(--px-gold),
+        56px 48px 0 var(--px-olive),
+        0 56px 0 var(--px-olive), 8px 56px 0 var(--px-gold), 16px 56px 0 var(--px-gold),
+        24px 56px 0 var(--px-gold), 32px 56px 0 var(--deep), 40px 56px 0 var(--px-gold),
+        48px 56px 0 var(--px-gold), 56px 56px 0 var(--px-gold), 64px 56px 0 var(--px-olive),
+        0 64px 0 var(--px-olive), 8px 64px 0 var(--px-gold), 16px 64px 0 var(--px-gold),
+        24px 64px 0 var(--deep), 32px 64px 0 var(--deep), 40px 64px 0 var(--deep),
+        48px 64px 0 var(--px-gold), 56px 64px 0 var(--px-gold), 64px 64px 0 var(--px-olive),
+        0 72px 0 var(--px-olive), 8px 72px 0 var(--px-gold), 16px 72px 0 var(--deep),
+        24px 72px 0 var(--deep), 32px 72px 0 var(--deep), 40px 72px 0 var(--deep),
+        48px 72px 0 var(--deep), 56px 72px 0 var(--px-gold), 64px 72px 0 var(--px-olive),
+        0 80px 0 var(--px-olive), 8px 80px 0 var(--px-gold), 16px 80px 0 var(--px-gold),
+        24px 80px 0 var(--deep), 32px 80px 0 var(--deep), 40px 80px 0 var(--deep),
+        48px 80px 0 var(--px-gold), 56px 80px 0 var(--px-gold), 64px 80px 0 var(--px-olive),
+        8px 88px 0 var(--px-olive), 16px 88px 0 var(--px-gold), 24px 88px 0 var(--px-gold),
+        32px 88px 0 var(--deep), 40px 88px 0 var(--px-gold), 48px 88px 0 var(--px-gold),
+        56px 88px 0 var(--px-olive),
+        16px 96px 0 var(--px-olive), 24px 96px 0 var(--px-olive), 32px 96px 0 var(--px-olive),
+        40px 96px 0 var(--px-olive), 48px 96px 0 var(--px-olive);
+}
+
+.sticky-nav {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    position: sticky;
+    top: 14px;
+    align-self: start;
+    z-index: 120;
+    margin: 0;
+    padding: 12px 12px 14px;
+    background: var(--panel-bg);
+    border: 3px solid var(--px-blue);
+    border-radius: 0;
+    box-shadow: 6px 6px 0 var(--deep);
+    color: var(--deep);
+    max-height: calc(100vh - 28px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--px-blue) transparent;
+}
+.sticky-nav::-webkit-scrollbar { width: 8px; }
+.sticky-nav::-webkit-scrollbar-thumb { background: var(--px-blue); border-radius: 0; }
+.sticky-nav::-webkit-scrollbar-track { background: #ddd8f2; }
+
+.toolbar {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 0 0 12px;
+    border-bottom: 2px solid #c9c2e8;
+}
+.search-box {
+    flex: none;
+    width: 100%;
+    min-width: 0;
+    padding: 9px 10px;
+    background: #ffffff;
+    color: var(--deep);
+    border: 2px solid var(--px-blue);
+    border-radius: 0;
+    outline: none;
+    box-shadow: none;
+    font-size: 0.74rem;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    caret-color: var(--px-blue);
+    transition: border-color var(--step), box-shadow var(--step);
+}
+.search-box::placeholder { color: #8b86a8; text-transform: uppercase; }
+.search-box:focus {
+    border-color: var(--px-gold);
+    box-shadow: 2px 2px 0 var(--px-blue);
+}
+
+.filter-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    margin-left: 0;
+    padding: 7px 9px;
+    background: var(--px-blue);
+    color: #ffffff;
+    border: 2px solid var(--deep);
+    border-radius: 0;
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    cursor: pointer;
+    box-shadow: 3px 3px 0 var(--deep);
+    transition: transform var(--step), box-shadow var(--step), background-color var(--step);
+}
+.filter-toggle:hover {
+    background: var(--px-gold);
+    color: var(--deep);
+    transform: translate(1px, 1px);
+    box-shadow: 2px 2px 0 var(--deep);
+}
+.filter-toggle:active {
+    transform: translate(3px, 3px) scale(1.08, 0.92);
+    box-shadow: none;
+}
+.filter-toggle .ft-state {
+    padding: 0;
+    background: none;
+    color: var(--px-gold);
+    border-radius: 0;
+    font-size: 0.58rem;
+    letter-spacing: 0.02em;
+    text-transform: none;
+}
+.filter-toggle:hover .ft-state { color: var(--deep); }
+.filter-toggle .ft-state:empty { display: none; }
+.filter-toggle .ft-arrow { font-size: 0.7rem; }
+
+.filter-panel { padding-top: 10px; }
+
+.filter-nav, .year-nav, .month-nav, .province-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 0 0 10px;
+    margin-bottom: 10px;
+    border-bottom: 1px dashed #c9c2e8;
+    scrollbar-width: none;
+}
+.province-nav { border-bottom: 0; margin-bottom: 0; padding-bottom: 2px; }
+.filter-nav::-webkit-scrollbar, .month-nav::-webkit-scrollbar, .province-nav::-webkit-scrollbar { display: none; }
+
+/* 菜单选项：小方块按钮 */
+.filter-btn, .year-btn, .month-btn, .province-btn {
+    flex: 0 0 auto;
+    cursor: pointer;
+    padding: 5px 7px;
+    background: #ffffff;
+    color: var(--deep);
+    border: 2px solid #b9b0dd;
+    border-radius: 0;
+    font-size: 0.6rem;
+    font-weight: 700;
+    line-height: 1.35;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    box-shadow: 2px 2px 0 rgba(26, 16, 64, 0.18);
+    transition: transform var(--step), box-shadow var(--step),
+                background-color var(--step), color var(--step), border-color var(--step);
+}
+.filter-btn:hover, .year-btn:hover, .month-btn:hover, .province-btn:hover {
+    background: var(--px-blue);
+    color: #ffffff;
+    border-color: var(--px-blue);
+    transform: translate(1px, 1px);
+    box-shadow: 1px 1px 0 rgba(26, 16, 64, 0.18);
+}
+.filter-btn:active, .year-btn:active, .month-btn:active, .province-btn:active {
+    transform: translate(2px, 2px) scale(1.08, 0.92);
+    box-shadow: none;
+}
+.filter-btn.active, .year-btn.active, .month-btn.active, .province-btn.active {
+    background: var(--px-gold);
+    color: var(--deep);
+    border-color: var(--deep);
+    box-shadow: 2px 2px 0 var(--deep);
+}
+.filter-btn .cnt {
+    margin-left: 4px;
+    font-size: 0.85em;
+    opacity: 0.7;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0;
+}
+
+/* ── 章节：月份横幅 ────────────────────────────────────────── */
+/* 整页当作关卡表：卡片是任务条目，按 DOM 顺序连号 */
+#raceContainer { grid-column: 2; grid-row: 1; min-width: 0; counter-reset: quest; }
+
+.month-section { margin-bottom: 30px; }
+.month-header {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    margin-bottom: 18px;
+    padding: 9px 14px;
+    background: var(--purple);
+    color: var(--px-text);
+    border: 3px solid var(--deep);
+    border-radius: 0;
+    box-shadow: 4px 4px 0 var(--deep);
+    /* 月份横幅随滚动钉在顶部：本节内容滚完，下一节的横幅把它顶走 */
+    position: sticky;
+    top: 0;
+    z-index: 60;
+}
+/* 横幅自己一套高度，不跟着 --box-h（标签/组别/按钮还在用 26px） */
+.month-header { --month-h: 34px; }
+.month-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--month-h);
+    height: var(--month-h);
+    font-size: 1.2rem;
+    line-height: 1;
+    border: 2px solid var(--px-blue);
+    background: var(--deep);
+}
+.month-title {
+    font-size: 1.22rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #ffffff;
+}
+.month-count {
+    display: inline-flex;
+    align-items: center;
+    margin-left: auto;
+    padding: 0 12px;
+    height: var(--month-h);
+    background: var(--px-gold);
+    color: var(--deep);
+    border: 2px solid var(--deep);
+    border-radius: 0;
+    font-size: 0.92rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ── 任务日志：与首页一致的固定三列 ────────────────────────── */
+.race-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--card-gap);
+}
+
+.race-card {
+    /* 任务序号自增：卡片按 DOM 顺序连号，与月份无关 */
+    counter-increment: quest;
+    /* 视口外的卡片跳过布局与绘制：1278 张卡全量渲染会阻塞主线程约 1.2s，
+       首屏动画（吃豆人/跑者）在这段时间被冻住，看起来像"卡住不动"。
+       contain-intrinsic-size 给占位高度，滚动时浏览器据此估算滚动条长度 */
+    content-visibility: auto;
+    contain-intrinsic-size: auto 350px;
+    display: grid;
+    grid-template-columns: 1fr;
+    /* 同行卡片被拉成等高时，多出的高度留在底部；
+       默认的 stretch 会把它摊给各行，日期栏跟着被撑高 */
+    align-content: start;
+    margin: 0;
+    padding: 0;
+    background: var(--card-bg);
+    border: 3px solid var(--deep);
+    border-radius: 0;
+    box-shadow: 5px 5px 0 var(--deep);
+    transition: transform var(--step), box-shadow var(--step), border-color var(--step);
+}
+/* 四角像素方块（左上 / 右上），hover 才改色并闪 */
+.race-card::before,
+.race-card::after {
+    content: '';
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    z-index: 3;
+    background: var(--px-blue);
+    border: 2px solid var(--deep);
+    transition: background-color var(--step);
+}
+.race-card::before { top: -7px; left: -7px; }
+.race-card::after { top: -7px; right: -7px; }
+
+.race-card:hover {
+    transform: translate(-2px, -2px);
+    border-color: var(--px-blue);
+    box-shadow: 7px 7px 0 var(--px-blue);
+}
+.race-card:hover::before,
+.race-card:hover::after {
+    background: var(--px-gold);
+    animation: pxBlink 0.9s steps(1) infinite;
+}
+
+.race-card.past { border-color: #6c6590; box-shadow: 5px 5px 0 #6c6590; }
+.race-card.past .race-date-badge { background: #4a4472; color: #d9d5ee; }
+.race-card.past:hover { border-color: var(--px-blue); box-shadow: 7px 7px 0 var(--px-blue); }
+.race-card.cancelled { border-color: #b94a4a; box-shadow: 5px 5px 0 #b94a4a; opacity: 0.82; }
+.race-card.cancelled .race-date-badge { background: #6d2a2a; }
+
+/* 标题栏 = 日期 */
+.race-date-badge {
+    display: block;
+    margin: 0;
+    padding: 7px 12px 6px;
+    background: var(--purple);
+    color: var(--px-gold);
+    border: 0;
+    border-bottom: 3px solid var(--deep);
+    border-radius: 0;
+    box-shadow: none;
+    font-size: 0.68rem;
+    font-weight: 700;
+    line-height: 1.4;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+}
+.race-date-badge::before {
+    content: '> ';
+    color: var(--px-green);
+}
+/* 任务序号：日期后面跟一个 No.04，整页连号（跨月份） */
+.race-date-badge::after {
+    content: 'No.' counter(quest, decimal-leading-zero);
+    margin-left: 10px;
+    padding: 0 5px;
+    color: var(--px-gold);
+    background: rgba(255, 217, 61, 0.13);
+    border: 1px solid rgba(255, 217, 61, 0.42);
+    font-size: 0.62rem;
+    letter-spacing: 0.1em;
+}
+
+.race-name {
+    display: block;
+    margin: 0;
+    padding: 13px 15px 0;
+    /* 整数字号/行高/字距：非整数值会让每个字落在不同的亚像素相位上，
+       同一行字有的锐、有的发灰，看起来发糊 */
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.5;
+    letter-spacing: 0;
+    color: var(--deep);
+}
+.race-name .tag { margin-left: 6px; vertical-align: 1px; }
+
+.race-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin: 0;
+    padding: 8px 14px 0;
+}
+.race-meta-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--deep);
+}
+.race-meta-item .icon { width: 15px; text-align: center; opacity: 0.75; }
+
+.race-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    padding: 10px 14px 0;
+}
+.race-tags:empty { display: none; }
+
+/* 标签 = 像素徽章：硬边框，无模糊，统一高度 */
+.tag {
+    display: inline-flex;
+    align-items: center;
+    height: var(--box-h);
+    padding: 0 8px;
+    background: #ffffff;
+    border: 2px solid var(--deep);
+    border-radius: 0;
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    line-height: 1;
+    box-shadow: 2px 2px 0 rgba(26, 16, 64, 0.22);
+}
+/* 全部走亮色系：深紫底上要一眼分得清，纯黑字压亮色块 */
+.tag-utmb { color: #ffffff; background: #2f6fed; }
+.tag-golden { color: var(--deep); background: #ffd93d; }
+.tag-itra { color: var(--deep); background: #22d3c5; }
+.tag-torx { color: var(--deep); background: #ff8c1a; }
+.tag-skyrunning { color: var(--deep); background: #50c878; }
+.tag-distance { color: var(--deep); background: #b9a8ff; }
+/* 结束态（已结束 / 已截止）统一走灰：颜色上先"退场"，不抢进行中赛事 */
+.tag-status-done,
+.tag-reg-closed {
+    color: #4a4560;
+    background: #cfcadd;
+    border-color: #948daa;
+    box-shadow: 2px 2px 0 rgba(26, 16, 64, 0.12);
+}
+.tag-status-open { color: var(--deep); background: #50c878; }
+.tag-status-closed { color: var(--deep); background: #ffb347; }
+.tag-status-cancelled { color: var(--deep); background: #ff7a7a; }
+.tag-status-upcoming { color: var(--deep); background: #ffd93d; }
+.tag-reg-open { color: var(--deep); background: #50c878; }
+
+/* 组别 = 道具栏格子：竖排，每行一组别 */
+.dist-list { align-items: flex-start; grid-column: 1 / -1; padding-top: 2px; }
+.dist-col { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.dist-item {
+    display: inline-flex;
+    align-items: center;
+    height: var(--box-h);
+    padding: 0 9px;
+    background: #ffffff;
+    color: var(--deep);
+    border: 2px solid var(--deep);
+    border-radius: 0;
+    font-size: 0.8rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    transition: border-color var(--step), background-color var(--step);
+}
+.dist-item:hover { background: #fff6c9; border-color: var(--px-gold); transform: none; }
+
+.race-wechat {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    padding: 8px 14px 0;
+    font-size: 0.72rem;
+    color: var(--ink-2);
+}
+.wechat-icon { font-size: 0.75rem; }
+.wechat-name { color: var(--deep); font-weight: 700; }
+
+/* 「查看详情 →」= 红色文字链接（不是按钮）；
+   原文在只读的 index.html 里，用字号 0 + ::after 换成「报名详情 →」 */
+.race-card a[style] {
+    display: inline-block !important;
+    justify-self: start;
+    margin: 10px 14px 14px !important;
+    padding: 0 !important;
+    background: none !important;
+    color: #c81e1e !important;
+    border: 0 !important;
+    border-radius: 0;
+    box-shadow: none !important;
+    font-size: 0 !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.06em;
+    text-decoration: none !important;
+    transition: color var(--step);
+}
+.race-card a[style]::after {
+    content: '报名详情 →';
+    font-size: 0.78rem;
+}
+.race-card a[style]:hover {
+    color: var(--deep) !important;
+    text-decoration: underline !important;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+}
+
+.past-label {
+    position: absolute;
+    top: 7px;
+    right: 10px;
+    padding: 0;
+    background: none;
+    color: #6c6590;
+    border: 0;
+    border-radius: 0;
+    font-size: 0.58rem;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+}
+
+/* ── 底部资源：道具清单 ───────────────────────────────────── */
+.links-section {
+    grid-column: 2;
+    grid-row: 3;
+    margin-top: 34px;
+    padding: 0;
+    background: var(--card-bg);
+    color: var(--fg);
+    border: 3px solid var(--deep);
+    border-radius: 0;
+    box-shadow: 5px 5px 0 var(--deep);
+}
+.links-section h2 {
+    margin: 0;
+    padding: 10px 14px;
+    background: var(--purple);
+    color: #ffffff;
+    border-bottom: 3px solid var(--deep);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+}
+.links-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 2px;
+    background: var(--deep);
+}
+.link-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    background: var(--card-bg);
+    color: var(--fg);
+    border: 0;
+    border-radius: 0;
+    text-decoration: none;
+    transition: background-color var(--step);
+}
+.link-item:hover { background: #fff6c9; }
+.link-icon { font-size: 1rem; line-height: 1.3; }
+.link-item:hover .link-icon { transform: none; }
+.link-name { font-weight: 700; font-size: 0.82rem; color: var(--deep); }
+.link-desc { font-size: 0.7rem; font-weight: 500; color: var(--ink-2); line-height: 1.55; }
+
+/* ── 页脚：制作人员名单 ───────────────────────────────────── */
+footer {
+    margin-top: 40px;
+    padding: 34px 22px 38px;
+    background: var(--purple);
+    color: rgba(224, 224, 255, 0.62);
+    border-top: 6px solid var(--deep);
+    border-radius: 0;
+    text-align: center;
+    font-size: 0.7rem;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    background-image:
+        linear-gradient(rgba(224, 224, 255, 0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(224, 224, 255, 0.05) 1px, transparent 1px);
+    background-size: 8px 8px, 8px 8px;
+}
+footer p:first-child { color: var(--px-gold); letter-spacing: 0.04em; }
+.repo-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 18px;
+    padding: 8px 16px;
+    color: var(--deep);
+    background: var(--px-gold);
+    border: 2px solid var(--deep);
+    border-radius: 0;
+    box-shadow: 3px 3px 0 var(--deep);
+    text-decoration: none;
+    font-weight: 700;
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    word-break: break-all;
+    transition: transform var(--step), box-shadow var(--step), background-color var(--step);
+}
+.repo-link:hover {
+    background: var(--px-green);
+    color: var(--deep);
+    border-color: var(--deep);
+    transform: translate(1px, 1px);
+    box-shadow: 2px 2px 0 var(--deep);
+}
+.repo-icon { width: 14px; height: 14px; flex: 0 0 auto; }
+
+.visit-stats {
+    display: flex;
+    justify-content: center;
+    align-items: baseline;
+    gap: 10px;
+    margin-top: 16px;
+    font-size: 0.64rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgba(224, 224, 255, 0.5);
+}
+.visit-stats b {
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: var(--px-gold);
+    letter-spacing: 0.02em;
+    font-variant-numeric: tabular-nums;
+}
+.vs-sep { opacity: 0.4; }
+
+#backToTop {
+    position: fixed;
+    bottom: 26px;
+    right: 26px;
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--px-blue);
+    color: #ffffff;
+    border: 3px solid var(--deep);
+    border-radius: 0;
+    font-size: 0.95rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 4px 4px 0 var(--deep);
+    transition: transform var(--step), box-shadow var(--step), background-color var(--step);
+    z-index: 9999;
+}
+#backToTop:hover { background: var(--px-gold); color: var(--deep); transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--deep); }
+#backToTop:active { transform: translate(3px, 3px); box-shadow: none; }
+
+.no-results {
+    grid-column: 2;
+    grid-row: 2;
+    margin-top: 18px;
+    padding: 40px 20px;
+    text-align: center;
+    color: var(--deep);
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    background: var(--card-bg);
+    border: 3px solid var(--deep);
+    border-radius: 0;
+    box-shadow: 5px 5px 0 var(--deep);
+}
+/* 空状态：像素放大镜（8px 方块拼的镜片 + 斜柄），不引外部图片 */
+.no-results::before {
+    content: '';
+    display: block;
+    width: 8px;
+    height: 8px;
+    margin: 0 auto 22px;
+    background: transparent;
+    box-shadow:
+        /* 镜框：上边 */
+        24px 0 0 var(--deep), 32px 0 0 var(--deep), 40px 0 0 var(--deep), 48px 0 0 var(--deep),
+        /* 镜框：左右竖边 */
+        16px 8px 0 var(--deep), 56px 8px 0 var(--deep),
+        16px 16px 0 var(--deep), 56px 16px 0 var(--deep),
+        16px 24px 0 var(--deep), 56px 24px 0 var(--deep),
+        16px 32px 0 var(--deep), 56px 32px 0 var(--deep),
+        /* 镜框：下边 */
+        24px 40px 0 var(--deep), 32px 40px 0 var(--deep), 40px 40px 0 var(--deep), 48px 40px 0 var(--deep),
+        /* 镜片高光 */
+        24px 8px 0 var(--px-blue), 32px 8px 0 var(--px-blue),
+        24px 16px 0 var(--px-blue),
+        /* 斜柄 */
+        56px 48px 0 var(--deep), 64px 56px 0 var(--deep), 72px 64px 0 var(--deep),
+        80px 72px 0 var(--deep), 80px 80px 0 var(--deep), 72px 80px 0 var(--deep);
+}
+
+@keyframes pxBlink {
+    0%, 50% { opacity: 1; }
+    51%, 100% { opacity: 0; }
+}
+/* 吃豆人从左跑到右（匀速，出画后回到起点）。
+   终点要跑到"跑者也完全出画"为止：跑者锚点落后 --lag，最右一格墨迹在锚点 +48px，
+   所以 translateX 到 100vw + --lag - 40px 时跑者才彻底离开右边（留 8px 余量）。
+   只跑到 100vw 的话跑者还剩近 90px 在屏幕里就跳回起点，看起来像"突然消失" */
+@keyframes pxRun {
+    0%   { transform: translateX(-56px); }
+    100% { transform: translateX(calc(100vw + var(--lag) - 40px)); }
+}
+/* 吃空遮罩：与吃豆人同频同位移（嘴在元素右缘 x+40），遮罩右缘一路追着嘴走 */
+@keyframes pxEat {
+    0% {
+        background-position: 0 0, 0 0,
+            calc(-16px - var(--eat-w)) calc(100% - 24px), 0 calc(100% - 24px);
+    }
+    100% {
+        background-position: 0 0, 0 0,
+            calc(100vw + var(--lag) - var(--eat-w)) calc(100% - 24px),
+            0 calc(100% - 24px);
+    }
+}
+/* 嘴：闭 → 张 → 全张 → 张 → 闭，硬切不插值 */
+@keyframes pxChomp {
+    0%, 100% { height: 0; }
+    25%      { height: 12px; }
+    50%      { height: 28px; }
+    75%      { height: 12px; }
+}
+@keyframes pxStride {
+    /* contact */
+    0% {
+        box-shadow:
+            16px 0px 0 #ffd93d,
+            24px 0px 0 #ffd93d,
+            32px 0px 0 #ffd93d,
+            16px 8px 0 #ffd93d,
+            24px 8px 0 #ffd93d,
+            32px 8px 0 #ffd93d,
+            40px 8px 0 #ffd93d,
+            8px 16px 0 #4a90d9,
+            16px 16px 0 #ffd9a0,
+            24px 16px 0 #ffd9a0,
+            32px 16px 0 #ffd9a0,
+            40px 16px 0 #1a1040,
+            8px 24px 0 #4a90d9,
+            16px 24px 0 #4a90d9,
+            24px 24px 0 #ff6b6b,
+            32px 24px 0 #ff6b6b,
+            40px 24px 0 #ff6b6b,
+            8px 32px 0 #4a90d9,
+            16px 32px 0 #4a90d9,
+            24px 32px 0 #ff6b6b,
+            32px 32px 0 #ffd9a0,
+            40px 32px 0 #ffd9a0,
+            16px 40px 0 #50c878,
+            24px 40px 0 #50c878,
+            32px 40px 0 #50c878,
+            16px 48px 0 #ffd9a0,
+            40px 48px 0 #ffd9a0,
+            8px 56px 0 #ffffff,
+            16px 56px 0 #ffffff,
+            40px 56px 0 #ffffff;
+    }
+    /* pass */
+    25% {
+        box-shadow:
+            16px 0px 0 #ffd93d,
+            24px 0px 0 #ffd93d,
+            32px 0px 0 #ffd93d,
+            16px 8px 0 #ffd93d,
+            24px 8px 0 #ffd93d,
+            32px 8px 0 #ffd93d,
+            40px 8px 0 #ffd93d,
+            8px 16px 0 #4a90d9,
+            16px 16px 0 #ffd9a0,
+            24px 16px 0 #ffd9a0,
+            32px 16px 0 #ffd9a0,
+            40px 16px 0 #1a1040,
+            8px 24px 0 #4a90d9,
+            16px 24px 0 #4a90d9,
+            24px 24px 0 #ff6b6b,
+            32px 24px 0 #ff6b6b,
+            40px 24px 0 #ff6b6b,
+            8px 32px 0 #4a90d9,
+            16px 32px 0 #4a90d9,
+            24px 32px 0 #ff6b6b,
+            32px 32px 0 #ff6b6b,
+            40px 32px 0 #ffd9a0,
+            16px 40px 0 #50c878,
+            24px 40px 0 #50c878,
+            32px 40px 0 #50c878,
+            24px 48px 0 #ffd9a0,
+            32px 48px 0 #ffd9a0,
+            24px 56px 0 #ffffff,
+            32px 56px 0 #ffffff,
+            0 0 0 transparent;
+    }
+    /* contact2 */
+    50% {
+        box-shadow:
+            16px 0px 0 #ffd93d,
+            24px 0px 0 #ffd93d,
+            32px 0px 0 #ffd93d,
+            16px 8px 0 #ffd93d,
+            24px 8px 0 #ffd93d,
+            32px 8px 0 #ffd93d,
+            40px 8px 0 #ffd93d,
+            8px 16px 0 #4a90d9,
+            16px 16px 0 #ffd9a0,
+            24px 16px 0 #ffd9a0,
+            32px 16px 0 #ffd9a0,
+            40px 16px 0 #1a1040,
+            8px 24px 0 #4a90d9,
+            16px 24px 0 #4a90d9,
+            24px 24px 0 #ff6b6b,
+            32px 24px 0 #ff6b6b,
+            40px 24px 0 #ff6b6b,
+            8px 32px 0 #4a90d9,
+            16px 32px 0 #4a90d9,
+            24px 32px 0 #ff6b6b,
+            32px 32px 0 #ff6b6b,
+            40px 32px 0 #ffd9a0,
+            16px 40px 0 #50c878,
+            24px 40px 0 #50c878,
+            32px 40px 0 #50c878,
+            8px 48px 0 #ffd9a0,
+            40px 48px 0 #ffd9a0,
+            0px 56px 0 #ffffff,
+            32px 56px 0 #ffffff,
+            40px 56px 0 #ffffff;
+    }
+    /* pass2 */
+    75% {
+        box-shadow:
+            16px 0px 0 #ffd93d,
+            24px 0px 0 #ffd93d,
+            32px 0px 0 #ffd93d,
+            16px 8px 0 #ffd93d,
+            24px 8px 0 #ffd93d,
+            32px 8px 0 #ffd93d,
+            40px 8px 0 #ffd93d,
+            8px 16px 0 #4a90d9,
+            16px 16px 0 #ffd9a0,
+            24px 16px 0 #ffd9a0,
+            32px 16px 0 #ffd9a0,
+            40px 16px 0 #1a1040,
+            8px 24px 0 #4a90d9,
+            16px 24px 0 #4a90d9,
+            24px 24px 0 #ff6b6b,
+            32px 24px 0 #ff6b6b,
+            40px 24px 0 #ff6b6b,
+            8px 32px 0 #4a90d9,
+            16px 32px 0 #ff6b6b,
+            24px 32px 0 #ff6b6b,
+            32px 32px 0 #ffd9a0,
+            16px 40px 0 #50c878,
+            24px 40px 0 #50c878,
+            32px 40px 0 #50c878,
+            16px 48px 0 #ffd9a0,
+            24px 48px 0 #ffd9a0,
+            16px 56px 0 #ffffff,
+            24px 56px 0 #ffffff,
+            0 0 0 transparent,
+            0 0 0 transparent;
+    }
+}
+
+/* ── 响应式 ────────────────────────────────────────────────── */
+@media (max-width: 1380px) {
+    .race-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 1180px) {
+    .container { grid-template-columns: 232px minmax(0, 1fr); column-gap: 18px; }
+    .stat-item { padding: 11px 14px 9px; }
+    .stat-label { font-size: 0.68rem; letter-spacing: 0.08em; }
+    /* 窄屏留白变窄，拱门同步往内收一点，免得压到副标题 */
+    :root { --arch-gap: 48px; }
+}
+@media (max-width: 900px) {
+    .container {
+        grid-template-columns: 1fr;
+        row-gap: 22px;
+        max-width: 100%;
+        padding: 20px 16px 40px;
+    }
+    .sticky-nav {
+        grid-column: 1;
+        grid-row: 1;
+        position: static;
+        max-height: none;
+        overflow: visible;
+    }
+    #raceContainer { grid-column: 1; grid-row: 2; }
+    .no-results { grid-column: 1; grid-row: 3; }
+    .links-section { grid-column: 1; grid-row: 4; margin-top: 0; }
+    /* 窄屏没有左右留白，奖牌会压到内容，撤掉 */
+    .container::before { display: none; }
+    .hero { grid-template-columns: 1fr; padding: 26px 18px 56px; }
+    .hero h1 { justify-self: start; }
+    .hero h1::before { font-size: 1.6rem; }
+    .hero h1 .accent { font-size: 1.6rem; letter-spacing: 0.02em; margin: 0 0 0 0.9em; }
+    .stats-bar { grid-row: 2; width: 100%; margin: 16px 0 0; }
+    .hero p { margin-top: 14px; }
+    /* 窄屏没有横向跑道，拱门只会挡住内容 */
+    .stats-bar::before { display: none; }
+    .stats-bar::after { display: none; }
+    .stat-item { flex: 1 1 0; padding: 9px 10px 8px; }
+    .stat-num { font-size: 1.16rem; }
+    .stat-label { font-size: 0.62rem; letter-spacing: 0.06em; }
+    /* 窄屏没有横向空间跑，吃豆人停在原地张嘴；吃空遮罩一并撤掉 */
+    .hero { animation: none; background-position: 0 0, 0 0, -100vw calc(100% - 24px), 0 calc(100% - 24px); }
+    .hero::after { display: none; }
+    .hero .geo-deco.tri {
+        left: auto;
+        right: 14px;
+        bottom: 4px;
+        animation: none;
+    }
+    .hero .geo-deco.tri::after { animation: none; height: 14px; }
+    .race-grid { grid-template-columns: 1fr; gap: 16px; }
+    .race-meta { gap: 5px; }
+    #backToTop { bottom: 16px; right: 16px; width: 40px; height: 40px; }
+}

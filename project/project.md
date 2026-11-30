@@ -6,7 +6,7 @@
 
 ## 一、项目目标
 
-每天自动抓取**全量**越野赛事（以中国大陆为主，含港澳台/海外，以及 TORX® / Skyrunning / UTMB World Series 等国际场次；含 2027+）→ 存到唯一数据源 `_race_data.js` → 渲染成 `index.html`（Bauhaus 风格）→ 部署到 GitHub Pages。
+每天自动抓取**全量**越野赛事（以中国大陆为主，含港澳台/海外，以及 TORX® / Skyrunning / UTMB World Series 等国际场次；含 2027+）→ 存到唯一数据源 `_race_data.js` → 渲染成 `index.html`（纸艺拼贴 · Paper Collage）→ 部署到 GitHub Pages。
 
 **三条铁律**：
 1. **全量**：每天重抓所有能抓的平台，不做人工筛选。
@@ -25,7 +25,7 @@
    ├── zuicool.py     主力（增量：每天全量抓列表，只对变化的抓详情）
    ├── utmb.py        次级（UTMB World Series 全球站，官方 API）
    ├── torx.py        国际（torxtrail.com，意大利 TORX 系列）
-   └── skyrunning.py  国际（skyrunning.com / ISF 天空跑，全球 ~136 场）
+   └── skyrunning.py  国际（skyrunning.com / ISF 天空跑，全球 ~165 场，中国境内跳过）
    各爬虫只写 crawl/output/{platform}.json
    │
    ▼
@@ -51,14 +51,15 @@
 **前端筛选栏**（`index.html`，行间叠加=与）：
 ```
 搜索框（名称/省/市/组别，输入即筛 + 回车）
-[状态行]  全部 / 未开始 / 进行中 / 已结束                        单选（含今天＝进行中）
-[标签行]  全部 / UTMB / TORX / Skyrunning / 黄金联赛 / ITRA / 青少年 / 训练赛 / 100K+   多选
-[年份行]  全部 / 2026 / 2027…                                单选
-[月份行]  全部 / 1–12月                                      单选
+[状态行]  全部状态 / 未开始 / 进行中 / 已结束                        单选（含今天＝进行中）
+[标签行]  全部赛事 / UTMB / TORX / Skyrunning / 黄金联赛 / ITRA / 青少年 / 训练赛   多选
+[距离行]  全部距离 / 168+ / 100K+ / 50+                          多选（距离≥阈值，可重叠）
+[年份行]  全部年份 / 2026 / 2027…                              单选
+[月份行]  全部月份 / 1–12月                                  单选
 [省份行]  全部省份 / 各省（港澳台/海外 排最后）                  单选
 ```
 
-**当前规模**：1278 场（2026:1200 / 2027:78）· 海外 260 · 港澳台 7 · 重复 0。
+**当前规模**：1334 场（2026:1225 / 2027:109）· 海外 274 · 港澳台 7 · 重复 0。
 
 ---
 
@@ -67,7 +68,7 @@
 ```
 F:\RUN\
 ├── _race_data.js              # ★ 唯一权威数据源（CommonJS module.exports=[...]）
-├── index.html                 # ★ 展示页（Bauhaus，shim 模式读数据）
+├── index.html                 # ★ 展示页（纸艺拼贴，shim 模式读数据）
 ├── daily_update.js            # ★ 重算 status + 同步 HTML
 ├── version/version.md         # ★ 版本记录（按日期倒序，只记重大改动，不含纯文件位置调整）
 ├── crawlers/
@@ -88,7 +89,12 @@ F:\RUN\
 │   ├── merge_all.py           # ★ 合并层（核心，~720 行）
 │   ├── audit_location.py      # 体检：比对 _race_data.js 与 zuicool 列表卡片的 province
 │   ├── fix_tags.py            # 一次性：重算历史条目的 tags
-│   └── dedup_by_link.py       # 历史一次性脚本
+│   ├── dedup_by_link.py       # 历史一次性脚本
+│   ├── build_themes.py        # ★ 主题构建：读 template/index_base.html 换 <style> → template/themes/
+│   └── theme_css/             # 主题样式源
+│       ├── base.css           # 结构底线（无设计语言，主题在其上覆盖）
+│       ├── alpine.css         # 像素高山（Pixel Alpine）—— 换肤预览，当前未部署
+│       └── pixel/clay/glass/photo/collage.css  # 历史留存，不参与构建（paper 无独立 CSS，见 template/themes/）
 ├── crawl/
 │   ├── output/*.json          # 每日爬虫产物（gitignore）
 │   ├── state.json             # 增量抓取状态：{last_full, races:{id:{fp,fetched}}}（**要提交**）
@@ -98,7 +104,12 @@ F:\RUN\
 ├── backup/race_data/          # 本地滚动备份（时间戳命名，保留 7，.gitignore 忽略）
 ├── domains.json               # saihuitong 爬虫的域名清单（103 个运营方）
 ├── requirements.txt           # requests / bs4 / pandas / lxml / openpyxl
-├── template/index_Bauhaus.html # 设计模板（备用，不参与构建）
+├── template/
+│   ├── index_base.html        # ★ 主题构建基准（index.html 的骨架导出，不含设计语言）
+│   ├── index_Bauhaus.html     # 历史设计模板（备用，不参与构建）
+│   └── themes/                # 主题产物
+│       ├── theme_paper.html   # ★ 当前部署页的源（复制成 index.html 使用）
+│       └── theme_alpine.html  # alpine 换肤预览（由 build_themes.py 生成）
 ├── docs/
 │   ├── preview.png            # README 预览图（2832×2024）
 │   └── prompt/*.txt           # 各设计风格提示词
@@ -126,7 +137,7 @@ F:\RUN\
 
 文件格式：`module.exports = [\n  { ... },\n  { ... }\n];`，每条**一行**，2 空格缩进。
 
-**当前规模**（会变，仅供参照）：1278 场，组别 3184 个（带爬升 1763 / 带关门 1214），33 省（含港澳台/海外）。
+**当前规模**（会变，仅供参照）：1334 场，组别 3308 个（带爬升 1841 / 带关门 1282），33 省（含港澳台/海外）。
 
 ---
 
@@ -161,7 +172,7 @@ state 里见过、但列表指纹变了            → 抓详情
 到全量周期(FULL_REFRESH_DAYS=15)且尚未开赛 → 抓详情（兜底"详情页独有变化"）
 其余 / 已开赛结束                       → 跳过
 ```
-- 已开赛/结束的赛事**开赛 3 天内仍会重抓**（`STALE_DAYS=3`，赛前/赛中页面还在改组别与关门），超过才永久跳过（现 851 场里 past 629 场，占 7 成，直接砍掉）
+- 已开赛/结束的赛事**开赛 3 天内仍会重抓**（`STALE_DAYS=3`，赛前/赛中页面还在改组别与关门），超过才永久跳过（现 1334 场里已结束 1136 场，占 8.5 成，直接砍掉）
 - 跳过的条目**沿用上一次 `zuicool.json` 的详情字段**（`_load_prev_output()`），保证输出是**完整快照**——否则 `official`/`wechat`/`distances` 会丢，导致合并层去重与 missing 判定失效
 - 状态存 `crawl/state.json`：`{last_full, races:{id:{fp, fetched}}}`
 - `--full` 参数可强制全量
@@ -281,14 +292,32 @@ CANCEL_THRESHOLD_DAYS = 14
 - 纯 UI，无构建步骤，直接打开即可
 - 筛选栏：
   - 搜索框（名称/省/市/组别，输入即筛 + 回车确认）
-  - **状态行**：全部 / 未开始 / 进行中 / 已结束 —— **单选**（`进行中` = 赛程区间包含今天）
-  - **标签行**：全部 / UTMB / TORX / Skyrunning / 黄金联赛 / ITRA / 青少年 / 训练赛 / 100K+ —— **多选**
-  - **年份行**：全部 / 2026 / 2027… —— 单选（从数据动态生成）
-  - **月份行**：全部 / 1–12月 —— 单选
+  - **状态行**：「全部状态」/ 未开始 / 进行中 / 已结束 —— **单选**（`进行中` = 赛程区间包含今天）
+  - **标签行**：「全部赛事」/ UTMB / TORX / Skyrunning / 黄金联赛 / ITRA / 青少年 / 训练赛 —— **多选**
+  - **距离行**：「全部距离」/ 168+ / 100K+ / 50+ —— **多选**（各为「距离≥阈值」：168 / 100 / 50，彼此可重叠）
+  - **年份行**：「全部年份」/ 2026 / 2027… —— 单选（从数据动态生成）
+  - **月份行**：「全部月份」/ 1–12月 —— 单选
   - **省份行**：全部省份 / 各省 —— 单选，大陆按赛事数降序，**港澳台/海外排最后**
-  - 规则：每行都有「全部」；**行内**状态单选、标签多选；**行间**叠加（与）
+  - 规则：每行首项是「全部…」；**行内**状态单选、标签/距离多选；**行间**叠加（与）；标签行与距离行是**两个独立维度**（`data-group="tag"` / `data-group="dist"`）
 - `getStatusFromRace()` 前端也判一次状态：优先返回 `cancelled`；其余按**赛程区间 `[date, endDate]`** 判定——**包含今天 → `进行中`（`open`）**，区间完全在今天之后 → `未开始`，完全在今天之前 → `已结束`。单日赛当天也算「进行中」
 - 卡片按月份分组，组别降序展示；卡片显示**报名截止**时间 + `报名中`/`已截止` 徽标（按 `today` 实时判断）
+
+### 主题构建 `scripts/build_themes.py`（可选，不影响日常流程）
+
+`index.html` 是唯一的**部署页**，它的样式由当前选定主题决定（现为**纸艺拼贴 · Paper Collage**，整段 `<style>` 内联）。`build_themes.py` 只用于产出**换肤预览版**，不参与部署：
+
+```
+python scripts/build_themes.py
+→ template/themes/theme_alpine.html
+```
+
+- **构建基准是 `template/index_base.html`**，不是 `index.html`。`index.html` 的 `<style>` 已经换成当前主题的样式，若直接拿它再套主题会叠两层；`index_base.html` 是 `index.html` 的骨架导出（截止 2026-11-19 的结构），随 UI 结构变更手工同步。
+- **只换 `<style>`**：把唯一一个 `<style>` 块替换成 `theme_css/base.css`（结构底线，无设计语言）+ `theme_css/{slug}.css`（设计语言，覆盖 base），其余逐字保留。生成时强制校验 `<script>` 与 `</style>` 之后的所有内容**逐字一致**，不一致即中断。
+- **数据路径**：产物在 `template/themes/`，数据在仓库根，故生成时把 `src="./_race_data.js"` 改写为 `src="../../_race_data.js"`（这是唯一允许的 `<style>` 外改动，记在 `DATA_SRC_FROM/TO`）。
+- **当前切换**：部署页 = `template/themes/theme_paper.html`（切换方式：把它整份复制成 `index.html`，再跑 `node daily_update.js` 同步 `const today` / 页脚）。`THEMES` 只构建 alpine（像素高山）；`paper` 的样式直接内联在 `theme_paper.html`，没有独立 CSS；`pixel/clay/glass/photo/collage.css` 仅作留存。生成时只清理 `THEMES` 里的 slug，手工维护的 `theme_paper.html` 不会被删。
+- **像素场景实现要点**（`alpine.css`）：场景全由 `background-image` 的 data-URI SVG 叠出（`shape-rendering='crispEdges'`，零渐变零模糊）——天空 5 段硬边色带 `linear-gradient` + 太阳 / 三朵云（no-repeat）+ 远山 / 雪顶近山 / 草甸松树（repeat-x，按 z 序叠）。跑者是 `.hero::after` 的 5×5 像素块 + 约 250 条 `box-shadow` 拼出的 **16 列 × 22 行 = 80×110** 正面跑姿（红头带 / 肤色 / 蓝背心 / 白号码布 / 深色短裤 / 白鞋 + 完整深色外轮廓，两帧交替摆臂迈腿），`pxRun`（12s 线性横穿）+ `pxStride`（桌面 0.30s / 移动 0.64s 逐帧）双动画，锚点 `bottom: 175px`（移动 153px）使双脚正好落在草丛线上；已在正常与 `prefers-reduced-motion: reduce` 两种模式下验证可见。吃豆人（`.geo-deco.tri`）在主题里直接 `display:none`，HTML 不动。
+- **纸艺实现要点**（`index.html` 内联样式）：暖奶油纸底 + 纤维噪点 + 剪纸分层拼贴。版头是「穿墙剪纸标题」—— 8 个独立剪纸字由 JS 生成三层卡纸（白纸芯 + 两层错位断面），固定步长（1/240s）半隐式欧拉弹簧从墙后（`translateZ(-22px)`）穿到墙前（`+14px`），按纸面平面裁切实现遮挡；英文纸条用同一套撕口生成器（`torn()`）做撕纸 + 掀起 + 落纸。首屏场景为 `background-image` 叠层 SVG（天空 / 远山 / 雪顶 / 松林 / 拱门 / 剪纸跑者，跑者关节由 CSS 动画连续驱动 + `paperRun` 12s 横穿）。筛选侧栏 `position: sticky`，≤900px 单列。
+
 
 ---
 
@@ -417,7 +446,7 @@ cp backup/race_data/_race_data_20260911_100226.js _race_data.js   # 本地细粒
 - **`MISSING_LOG` 必须按"天"累加**：曾按"每次运行"累加，一天内反复跑 merge 把 days 刷到 14 → 36 场被误标 `cancelled`（靠 `data_backup/` 一键回滚救回）。改 `detect_missing` 时务必保留 `last_missing != today` 的判断。
 - **missing 统计只覆盖"未过去 + zuicool 来源"的赛事**：① 已结束的赛事会从 zuicool 列表自然下架，统计它们会导致 14 天后被误标 cancelled；② 非 zuicool 来源（官网/tsaigu/ninghai100 等）永远不会出现在 zuicool 列表里，统计它们会被永久误判为 missing。
 - **每次更新前会自动备份**：`backup/race_data/`（本地 7 份）+ `data_backup/`（入库 3 份）；出问题直接 `cp` 回滚。
-- **`_race_data.js` 是唯一数据源**：历史备份 `_race_data_v1.js` 已删除；现在以线上数据为准增量更新。当前 851 场。
+- **`_race_data.js` 是唯一数据源**：历史备份 `_race_data_v1.js` 已删除；现在以线上数据为准增量更新。当前 1334 场。
 - **增量抓取依赖 `crawl/state.json`**：它必须随仓库提交，否则 CI 每次都会当成"首次"全量抓。若 state 丢失，删掉它重跑一次全量即可。
 - **增量跳过的条目必须沿用上次详情字段**（`_load_prev_output()`）：否则 `official` 丢失 → 合并层判不出"已认领官方站点" → utmb 英文重复会重新冒出来（踩过）。
 - **港澳台赛事**：zuicool 的**大陆列表里本来就有**（如香港100、香港狂野），但详情页地点常写成大陆报名点，导致 `province` 被误判。修正靠：① 卡片地点"中国香港…"优先；② `split_province_city` 仅当**以**港澳台开头才算（避免"炮台湾"误判）。

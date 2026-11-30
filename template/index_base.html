@@ -1,0 +1,1532 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>全国山地越野赛事日历</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;700;900&display=swap');
+
+        :root {
+            --bg: #F0F0F0;
+            --fg: #121212;
+            --red: #D02020;
+            --blue: #1040C0;
+            --yellow: #F0C020;
+            --muted: #E0E0E0;
+            --border: #121212;
+            --white: #FFFFFF;
+            --shadow-sm: 4px 4px 0px 0px #121212;
+            --shadow-md: 6px 6px 0px 0px #121212;
+            --shadow-lg: 8px 8px 0px 0px #121212;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+            background: var(--bg);
+            color: var(--fg);
+            line-height: 1.6;
+            min-height: 100vh;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ===== Hero ===== */
+        .hero {
+            background: var(--white);
+            padding: 28px 20px 20px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+            border-bottom: 3px solid var(--border);
+        }
+
+        /* 背景几何装饰形状 */
+        .hero::before {
+            content: '';
+            position: absolute;
+            top: -70px;
+            right: -40px;
+            width: 150px;
+            height: 150px;
+            background: var(--yellow);
+            border-radius: 50%;
+            border: 4px solid var(--border);
+            opacity: 0.9;
+        }
+        .hero::after {
+            content: '';
+            position: absolute;
+            bottom: -60px;
+            left: 6%;
+            width: 100px;
+            height: 100px;
+            background: var(--red);
+            border: 4px solid var(--border);
+            transform: rotate(45deg);
+        }
+
+        .hero .geo-deco {
+            position: absolute;
+            z-index: 0;
+        }
+        .geo-deco.tri {
+            top: 22px;
+            left: 8%;
+            width: 0;
+            height: 0;
+            border-left: 24px solid transparent;
+            border-right: 24px solid transparent;
+            border-bottom: 42px solid var(--blue);
+            filter: drop-shadow(3px 3px 0px #121212);
+        }
+
+        .hero h1 {
+            font-size: 1.9rem;
+            font-weight: 900;
+            margin-bottom: 8px;
+            position: relative;
+            z-index: 1;
+            text-transform: uppercase;
+            letter-spacing: -0.02em;
+            line-height: 0.95;
+            color: var(--fg);
+        }
+
+        .hero h1 .accent {
+            display: inline-block;
+            background: var(--red);
+            color: var(--white);
+            padding: 2px 12px;
+            border: 3px solid var(--border);
+            box-shadow: var(--shadow-sm);
+            transform: rotate(-2deg);
+        }
+
+        .hero p {
+            color: var(--fg);
+            font-size: 0.95rem;
+            position: relative;
+            z-index: 1;
+            font-weight: 500;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        .stats-bar {
+            display: flex;
+            justify-content: center;
+            gap: 14px;
+            margin-top: 18px;
+            position: relative;
+            z-index: 1;
+            flex-wrap: wrap;
+        }
+
+        .stat-item {
+            text-align: center;
+            padding: 10px 18px;
+            background: var(--yellow);
+            border: 3px solid var(--border);
+            box-shadow: var(--shadow-sm);
+            transition: all 0.2s ease-out;
+            min-width: 108px;
+        }
+
+        .stat-item:nth-child(2) {
+            background: var(--red);
+            color: var(--white);
+        }
+        .stat-item:nth-child(3) {
+            background: var(--blue);
+            color: var(--white);
+        }
+
+        .stat-item:hover {
+            transform: translate(-2px, -2px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .stat-num {
+            font-size: 1.7rem;
+            font-weight: 900;
+            line-height: 1;
+            display: block;
+        }
+
+        .stat-label {
+            font-size: 0.78rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.12em;
+            margin-top: 4px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 24px 20px;
+        }
+
+        /* ===== Sticky nav ===== */
+        .sticky-nav {
+            position: sticky;
+            top: 0;
+            background: var(--bg);
+            z-index: 100;
+            border-bottom: 3px solid var(--border);
+            margin: 0 -20px;
+            padding: 0 20px;
+        }
+
+        .toolbar {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+            padding: 6px 0 4px;
+        }
+
+        .search-box {
+            flex: 0 1 320px;
+            min-width: 140px;
+            padding: 5px 10px;
+            border-radius: 0;
+            border: 2px solid var(--border);
+            background: var(--white);
+            color: var(--fg);
+            font-size: 0.85rem;
+            font-weight: 500;
+            outline: none;
+            transition: all 0.15s ease-out;
+            font-family: 'Outfit', sans-serif;
+            box-shadow: 2px 2px 0 0 var(--border);
+        }
+
+        .search-box:focus {
+            box-shadow: 3px 3px 0 0 var(--border);
+            transform: translate(-1px, -1px);
+        }
+
+        /* 筛选折叠按钮（搜索框右侧，显眼） */
+        .filter-toggle {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            flex: 0 0 auto;
+            padding: 5px 12px;
+            border: 2px solid var(--border);
+            background: var(--yellow);
+            color: var(--fg);
+            font-family: 'Outfit', sans-serif;
+            font-size: 0.75rem;
+            font-weight: 900;
+            letter-spacing: 0.04em;
+            cursor: pointer;
+            box-shadow: 2px 2px 0 0 var(--border);
+            white-space: nowrap;
+            transition: all 0.15s ease-out;
+            margin-left: auto;
+        }
+
+        .filter-toggle:hover {
+            transform: translate(-1px, -1px);
+            box-shadow: 3px 3px 0 0 var(--border);
+        }
+
+        .filter-toggle:active {
+            transform: translate(1px, 1px);
+            box-shadow: none;
+        }
+
+        .filter-toggle .ft-state {
+            font-weight: 700;
+            font-size: 0.66rem;
+            letter-spacing: 0.02em;
+            background: var(--fg);
+            color: var(--white);
+            padding: 1px 7px;
+        }
+
+        .filter-toggle .ft-state:empty {
+            display: none;
+        }
+
+        .filter-toggle .ft-arrow {
+            font-size: 0.9rem;
+        }
+
+        .filter-panel.collapsed {
+            display: none;
+        }
+
+        /* 状态按钮上的动态数量 */
+        .filter-btn .cnt {
+            margin-left: 5px;
+            font-size: 0.86em;
+            opacity: 0.6;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .filter-btn.active .cnt { opacity: 0.85; }
+
+        .filter-btn {
+            padding: 5px 11px;
+            border-radius: 0;            border: 2px solid var(--border);
+            background: var(--white);
+            color: var(--fg);
+            cursor: pointer;
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            transition: all 0.15s ease-out;
+            white-space: nowrap;
+            box-shadow: 2px 2px 0 0 var(--border);
+            font-family: 'Outfit', sans-serif;
+        }
+
+        .filter-btn:hover {
+            transform: translate(-1px, -1px);
+            box-shadow: 3px 3px 0 0 var(--border);
+        }
+
+        .filter-btn:active {
+            transform: translate(1px, 1px);
+            box-shadow: none;
+        }
+
+        .filter-btn.active {
+            background: var(--red);
+            color: var(--white);
+            box-shadow: 2px 2px 0 0 var(--border);
+        }
+
+        .filter-nav {
+            display: flex;
+            gap: 6px;
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            align-items: center;
+            padding: 0 0 5px;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .filter-nav .filter-btn {
+            flex: 0 0 auto;
+        }
+
+        .year-nav {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            align-items: center;
+            padding: 0 0 5px;
+        }
+
+        .year-btn {
+            min-width: 46px;
+            padding: 5px 10px;
+            border-radius: 0;
+            border: 2px solid var(--border);
+            background: var(--white);
+            color: var(--fg);
+            cursor: pointer;
+            font-size: 0.72rem;
+            font-weight: 900;
+            letter-spacing: 0.03em;
+            transition: all 0.15s ease-out;
+            box-shadow: 2px 2px 0 0 var(--border);
+            font-family: 'Outfit', sans-serif;
+        }
+
+        .year-btn:hover {
+            transform: translate(-1px, -1px);
+            box-shadow: 3px 3px 0 0 var(--border);
+        }
+
+        .year-btn:active {
+            transform: translate(1px, 1px);
+            box-shadow: none;
+        }
+
+        .year-btn.active {
+            background: var(--yellow);
+            color: var(--fg);
+        }
+
+        .month-nav {
+            display: flex;
+            gap: 5px;
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            align-items: center;
+            padding: 0 0 5px;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .month-nav .month-btn {
+            flex: 0 0 auto;
+        }
+
+        .month-btn {
+            min-width: 34px;
+            padding: 4px 7px;
+            border-radius: 0;
+            border: 2px solid var(--border);
+            background: var(--white);
+            color: var(--fg);
+            cursor: pointer;
+            font-size: 0.72rem;
+            font-weight: 700;
+            transition: all 0.15s ease-out;
+            box-shadow: 2px 2px 0 0 var(--border);
+            font-family: 'Outfit', sans-serif;
+        }
+
+        .month-btn:hover {
+            transform: translate(-1px, -1px);
+            box-shadow: 3px 3px 0 0 var(--border);
+        }
+
+        .month-btn:active {
+            transform: translate(1px, 1px);
+            box-shadow: none;
+        }
+
+        .month-btn.active {
+            background: var(--blue);
+            color: var(--white);
+            box-shadow: 2px 2px 0 0 var(--border);
+        }
+
+        .province-nav {
+            display: flex;
+            gap: 5px;
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            align-items: center;
+            padding: 0 0 6px;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .province-nav .province-btn {
+            flex: 0 0 auto;
+        }
+
+        /* 横向滚动的筛选行：细滚动条（可见、可拖动） */
+        .filter-nav, .month-nav, .province-nav {
+            scrollbar-width: thin;
+            scrollbar-color: #888 #d5d5d5;
+        }
+        .filter-nav::-webkit-scrollbar, .month-nav::-webkit-scrollbar, .province-nav::-webkit-scrollbar {
+            height: 6px;
+        }
+        .filter-nav::-webkit-scrollbar-thumb, .month-nav::-webkit-scrollbar-thumb, .province-nav::-webkit-scrollbar-thumb {
+            background: #888;
+        }
+        .filter-nav::-webkit-scrollbar-track, .month-nav::-webkit-scrollbar-track, .province-nav::-webkit-scrollbar-track {
+            background: #d5d5d5;
+        }
+
+        .province-btn {
+            min-width: 44px;
+            padding: 4px 8px;
+            border-radius: 0;
+            border: 2px solid var(--border);
+            background: var(--white);
+            color: var(--fg);
+            cursor: pointer;
+            font-size: 0.72rem;
+            font-weight: 700;
+            transition: all 0.15s ease-out;
+            white-space: nowrap;
+            box-shadow: 2px 2px 0 0 var(--border);
+            font-family: 'Outfit', sans-serif;
+        }
+
+        .province-btn:hover {
+            transform: translate(-1px, -1px);
+            box-shadow: 3px 3px 0 0 var(--border);
+        }
+
+        .province-btn:active {
+            transform: translate(1px, 1px);
+            box-shadow: none;
+        }
+
+        .province-btn.active {
+            background: var(--fg);
+            color: var(--white);
+            box-shadow: 2px 2px 0 0 var(--border);
+        }
+
+        /* ===== Month section ===== */
+        .month-section {
+            margin-bottom: 44px;
+        }
+
+        .month-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 22px;
+            padding: 12px 16px;
+            background: var(--fg);
+            color: var(--white);
+            border: 3px solid var(--border);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .month-icon {
+            font-size: 1.6rem;
+            line-height: 1;
+        }
+
+        .month-title {
+            font-size: 1.4rem;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: -0.01em;
+        }
+
+        .month-count {
+            margin-left: auto;
+            background: var(--yellow);
+            color: var(--fg);
+            padding: 3px 12px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            border: 2px solid var(--border);
+        }
+
+        .race-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+            gap: 22px;
+        }
+
+        /* ===== Race card ===== */
+        .race-card {
+            background: var(--white);
+            border: 3px solid var(--border);
+            padding: 20px;
+            transition: all 0.2s ease-out;
+            position: relative;
+            overflow: hidden;
+            box-shadow: var(--shadow-md);
+        }
+
+        /* 右上角几何装饰：圆形 */
+        .race-card::after {
+            content: '';
+            position: absolute;
+            top: 14px;
+            right: 14px;
+            width: 14px;
+            height: 14px;
+            background: var(--red);
+            border-radius: 50%;
+            border: 2px solid var(--border);
+        }
+
+        .race-card.past::after {
+            background: var(--muted);
+        }
+
+        .race-card:hover {
+            transform: translate(-3px, -3px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .race-card.past {
+            opacity: 0.68;
+        }
+
+        .race-date-badge {
+            display: inline-block;
+            background: var(--blue);
+            color: var(--white);
+            font-weight: 700;
+            font-size: 0.78rem;
+            padding: 5px 12px;
+            margin-bottom: 12px;
+            border: 2px solid var(--border);
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .race-card.past .race-date-badge {
+            background: var(--muted);
+            color: var(--fg);
+        }
+
+        .race-name {
+            font-size: 1.05rem;
+            font-weight: 700;
+            margin-bottom: 12px;
+            line-height: 1.3;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            padding-right: 24px;
+        }
+
+        .race-meta {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            margin-bottom: 12px;
+        }
+
+        .race-meta-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.85rem;
+            color: var(--fg);
+            font-weight: 500;
+        }
+
+        .race-meta-item .icon {
+            width: 18px;
+            text-align: center;
+        }
+
+        .race-tags {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            margin-top: 8px;
+        }
+
+        .tag {
+            display: inline-block;
+            padding: 4px 10px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            border: 2px solid var(--border);
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+
+        .tag-utmb {
+            background: #4CAF50;
+            color: #fff;
+        }
+
+        .tag-golden {
+            background: #4CAF50;
+            color: #121212;
+        }
+
+        .tag-itra {
+            background: var(--yellow);
+            color: var(--white);
+        }
+
+        .tag-torx {
+            background: var(--blue);
+            color: var(--white);
+        }
+
+        .tag-skyrunning {
+            background: #6A1B9A;
+            color: var(--white);
+        }
+
+        .tag-distance {
+            background: var(--fg);
+            color: var(--white);
+        }
+
+        .dist-list {
+            align-items: flex-start;
+        }
+
+        .dist-col {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .dist-item {
+            font-size: 0.78rem;
+            color: var(--fg);
+            background: var(--muted);
+            padding: 3px 9px;
+            border: 2px solid var(--border);
+            font-weight: 500;
+        }
+
+        .race-wechat {
+            margin-top: 10px;
+            font-size: 0.78rem;
+            color: var(--fg);
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-weight: 500;
+        }
+
+        .wechat-icon {
+            font-size: 0.85rem;
+        }
+
+        .wechat-name {
+            color: var(--red);
+            font-weight: 700;
+        }
+
+        .tag-status-done {
+            background: var(--muted);
+            color: var(--fg);
+        }
+
+        .tag-status-open {
+            background: #4CAF50;
+            color: var(--white);
+        }
+
+        .tag-status-closed {
+            background: var(--red);
+            color: var(--white);
+        }
+
+        .tag-status-cancelled {
+            background: #888;
+            color: var(--white);
+        }
+
+        .tag-reg-open {
+            background: #2E7D32;
+            color: var(--white);
+        }
+
+        .tag-reg-closed {
+            background: #9E9E9E;
+            color: var(--white);
+        }
+
+        .race-card.cancelled {
+            opacity: 0.55;
+        }
+
+        .race-card.cancelled::after {
+            background: #888;
+        }
+
+        .tag-status-upcoming {
+            background: var(--red);
+            color: var(--white);
+        }
+
+        .past-label {
+            position: absolute;
+            top: 12px;
+            right: 40px;
+            font-size: 0.68rem;
+            color: var(--fg);
+            background: var(--yellow);
+            padding: 3px 8px;
+            border: 2px solid var(--border);
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+
+        /* ===== Links section（色块：蓝色） ===== */
+        .links-section {
+            margin-top: 30px;
+            padding: 30px;
+            background: var(--blue);
+            border: 4px solid var(--border);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .links-section h2 {
+            font-size: 1.5rem;
+            margin-bottom: 22px;
+            color: var(--white);
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: -0.01em;
+        }
+
+        .links-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+            gap: 16px;
+        }
+
+        .link-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 14px 16px;
+            background: var(--white);
+            border: 3px solid var(--border);
+            text-decoration: none;
+            color: var(--fg);
+            transition: all 0.2s ease-out;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .link-item:hover {
+            transform: translate(-2px, -2px);
+            box-shadow: var(--shadow-md);
+            background: var(--yellow);
+        }
+
+        .link-icon {
+            font-size: 1.6rem;
+        }
+
+        .link-info .link-name {
+            font-weight: 700;
+            font-size: 0.95rem;
+        }
+
+        .link-info .link-desc {
+            font-size: 0.78rem;
+            color: var(--fg);
+            font-weight: 500;
+        }
+
+        footer {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--white);
+            background: var(--fg);
+            font-size: 0.82rem;
+            margin-top: 40px;
+            font-weight: 500;
+        }
+
+        .repo-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 18px;
+            padding: 7px 14px;
+            border: 2px solid var(--white);
+            color: var(--white);
+            text-decoration: none;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+            word-break: break-all;
+            transition: all 0.15s ease-out;
+        }
+
+        .repo-link:hover {
+            background: var(--yellow);
+            border-color: var(--yellow);
+            color: var(--fg);
+            transform: translate(-2px, -2px);
+        }
+
+        .repo-icon {
+            width: 18px;
+            height: 18px;
+            flex: 0 0 auto;
+        }
+
+        /* 浏览量（累计 + 当日） */
+        .visit-stats {
+            display: flex;
+            justify-content: center;
+            align-items: baseline;
+            gap: 12px;
+            margin-top: 14px;
+            font-size: 0.75rem;
+            font-weight: 500;
+            letter-spacing: 0.04em;
+            opacity: 0.8;
+        }
+
+        .visit-stats[hidden] { display: none; }
+
+        .visit-stats b {
+            font-size: 0.95rem;
+            font-weight: 900;
+            color: var(--yellow);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .vs-sep { opacity: 0.45; }
+
+        #backToTop {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            background: var(--yellow);
+            color: var(--fg);
+            border: 3px solid var(--border);
+            font-size: 1.3rem;
+            font-weight: 900;
+            cursor: pointer;
+            box-shadow: var(--shadow-md);
+            transition: all 0.2s ease-out;
+            z-index: 9999;
+            font-family: 'Outfit', sans-serif;
+        }
+
+        #backToTop:hover {
+            transform: translate(-2px, -2px);
+            box-shadow: var(--shadow-lg);
+        }
+
+        #backToTop:active {
+            transform: translate(2px, 2px);
+            box-shadow: none;
+        }
+
+        .no-results {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--fg);
+            font-size: 1.1rem;
+            display: none;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+
+        @media (max-width: 768px) {
+            html { font-size: 87.5%; }
+            .hero h1 { font-size: 1.5rem; }
+            .stats-bar { gap: 8px; }
+            .stat-item { min-width: 88px; padding: 8px 10px; }
+            .stat-num { font-size: 1.4rem; }
+            .race-grid { grid-template-columns: 1fr; }
+            .toolbar { flex-direction: column; align-items: stretch; }
+            .search-box { flex: none; }
+            .filter-toggle { margin-left: 0; justify-content: center; }
+            .filter-btn { text-align: center; }
+            .race-card { border-width: 2px; box-shadow: var(--shadow-sm); }
+            #backToTop {
+                bottom: 18px;
+                right: 18px;
+                width: 42px;
+                height: 42px;
+                font-size: 1.1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="hero">
+    <div class="geo-deco tri"></div>
+    <h1>全国山地越野<br><span class="accent">赛事日历</span></h1>
+    <p>Trail Running Events 2026</p>
+    <div class="stats-bar">
+        <div class="stat-item">
+            <span class="stat-num" id="totalCount">0</span>
+            <div class="stat-label">赛事总数</div>
+        </div>
+        <div class="stat-item">
+            <span class="stat-num" id="provinceCount">0</span>
+            <div class="stat-label">覆盖省份</div>
+        </div>
+        <div class="stat-item">
+            <span class="stat-num" id="upcomingCount">0</span>
+            <div class="stat-label">未开始赛事</div>
+        </div>
+    </div>
+</div>
+
+<div class="container">
+    <div class="sticky-nav">
+    <div class="toolbar">
+        <input type="text" class="search-box" id="searchInput" placeholder="搜索赛事名称、地点、组别...（回车确认）">
+        <button class="filter-toggle" id="filterToggle" type="button" aria-expanded="true">
+            <span class="ft-label">筛选条件</span>
+            <span class="ft-state" id="ftState"></span>
+            <span class="ft-arrow" id="ftArrow">▴</span>
+        </button>
+    </div>
+    <div class="filter-panel" id="filterPanel">
+    <div class="filter-nav" data-group="status">
+        <button class="filter-btn active" data-filter="all">全部状态</button>
+        <button class="filter-btn" data-filter="upcoming">未开始<span class="cnt" id="cntUpcoming"></span></button>
+        <button class="filter-btn" data-filter="open">进行中<span class="cnt" id="cntOpen"></span></button>
+        <button class="filter-btn" data-filter="past">已结束<span class="cnt" id="cntPast"></span></button>
+    </div>
+    <div class="filter-nav" data-group="tag">
+        <button class="filter-btn active" data-filter="all">全部赛事</button>
+        <button class="filter-btn" data-filter="utmb">UTMB</button>
+        <button class="filter-btn" data-filter="torx">TORX</button>
+        <button class="filter-btn" data-filter="skyrunning">Skyrunning</button>
+        <button class="filter-btn" data-filter="golden">黄金联赛</button>
+        <button class="filter-btn" data-filter="itra">ITRA</button>
+        <button class="filter-btn" data-filter="youth">青少年</button>
+        <button class="filter-btn" data-filter="training">训练赛</button>
+    </div>
+    <div class="filter-nav" data-group="dist">
+        <button class="filter-btn active" data-filter="all">全部距离</button>
+        <button class="filter-btn" data-filter="168k">168+</button>
+        <button class="filter-btn" data-filter="100k">100K+</button>
+        <button class="filter-btn" data-filter="50k">50+</button>
+    </div>
+    <div class="year-nav">
+        <button class="year-btn active" data-year="all">全部年份</button>
+    </div>
+    <div class="month-nav">
+        <button class="month-btn active" data-month="all">全部月份</button>
+        <button class="month-btn" data-month="1">1月</button>
+        <button class="month-btn" data-month="2">2月</button>
+        <button class="month-btn" data-month="3">3月</button>
+        <button class="month-btn" data-month="4">4月</button>
+        <button class="month-btn" data-month="5">5月</button>
+        <button class="month-btn" data-month="6">6月</button>
+        <button class="month-btn" data-month="7">7月</button>
+        <button class="month-btn" data-month="8">8月</button>
+        <button class="month-btn" data-month="9">9月</button>
+        <button class="month-btn" data-month="10">10月</button>
+        <button class="month-btn" data-month="11">11月</button>
+        <button class="month-btn" data-month="12">12月</button>
+    </div>
+
+    <div class="province-nav">
+        <button class="province-btn active" data-province="all">全部省份</button>
+    </div>
+    </div>
+    </div>
+
+    <div id="raceContainer"></div>
+    <div class="no-results" id="noResults">没有找到匹配的赛事</div>
+
+    <div class="links-section">
+        <h2>赛事报名与查询平台</h2>
+        <div class="links-grid">
+            <a class="link-item" href="https://zuicool.com/events?type=trail-run" target="_blank">
+                <div class="link-icon">&#x1F3C3;</div>
+                <div class="link-info">
+                    <div class="link-name">最酷 zuicool.com</div>
+                    <div class="link-desc">国内最大越野跑赛事聚合平台</div>
+                </div>
+            </a>
+            <a class="link-item" href="https://www.runninginchina.org/event/index.html?page=1&type_id=3" target="_blank">
+                <div class="link-icon">&#x1F1E8;&#x1F1F3;</div>
+                <div class="link-info">
+                    <div class="link-name">跑IN中国</div>
+                    <div class="link-desc">赛事日历与报名入口</div>
+                </div>
+            </a>
+            <a class="link-item" href="https://www.ahotu.com/zh/calendar/trail-running/china" target="_blank">
+                <div class="link-icon">&#x1F30F;</div>
+                <div class="link-info">
+                    <div class="link-name">Ahotu</div>
+                    <div class="link-desc">国际越野赛日历（中国站）</div>
+                </div>
+            </a>
+            <a class="link-item" href="https://live.utmb.world/zh-Hans/calendar" target="_blank">
+                <div class="link-icon">&#x1F3D4;</div>
+                <div class="link-info">
+                    <div class="link-name">UTMB Live</div>
+                    <div class="link-desc">UTMB 世界系列赛官方日历（全球）</div>
+                </div>
+            </a>
+            <a class="link-item" href="https://www.torxtrail.com/" target="_blank">
+                <div class="link-icon">&#x26F0;&#xFE0F;</div>
+                <div class="link-info">
+                    <div class="link-name">TORX®</div>
+                    <div class="link-desc">意大利奥斯塔谷系列（巨人之旅等）</div>
+                </div>
+            </a>
+            <a class="link-item" href="https://www.skyrunning.com/calendar/" target="_blank">
+                <div class="link-icon">&#x1F324;&#xFE0F;</div>
+                <div class="link-info">
+                    <div class="link-name">Skyrunning</div>
+                    <div class="link-desc">ISF 国际天空跑联合会官方日历</div>
+                </div>
+            </a>
+            <a class="link-item" href="https://www.ihuipao.com/race" target="_blank">
+                <div class="link-icon">&#x2764;</div>
+                <div class="link-info">
+                    <div class="link-name">爱汇跑</div>
+                    <div class="link-desc">赛事报名平台</div>
+                </div>
+            </a>
+            <a class="link-item" href="https://app.sport-china.cn/race/" target="_blank">
+                <div class="link-icon">&#x1F3C5;</div>
+                <div class="link-info">
+                    <div class="link-name">第一赛道</div>
+                    <div class="link-desc">城市体育赛事运营商</div>
+                </div>
+            </a>
+        </div>
+    </div>
+</div>
+
+<footer>
+    <p>数据来源：最酷、搜狐赛事日历、Ahotu、UTMB官方、跑IN中国等平台 | 更新时间：2026年11月12日</p>
+    <p style="margin-top:8px;">部分赛事日期和报名信息可能调整，请以各赛事官方公告为准</p>
+    <a class="repo-link" href="https://github.com/Nikiwang92/Trail-Running-calendar" target="_blank" rel="noopener">
+        <svg class="repo-icon" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.4 7.4 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A7.995 7.995 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+        <span>github.com/Nikiwang92/Trail-Running-calendar</span>
+    </a>
+    <div class="visit-stats" id="visitStats" hidden>
+        <span>累计浏览量 <b id="pvTotal">—</b></span>
+        <span class="vs-sep">·</span>
+        <span>当日浏览量 <b id="pvToday">—</b></span>
+    </div>
+</footer>
+
+<script>
+// 垫片：模拟 CommonJS 环境，让 _race_data.js 里的 module.exports = [...] 能工作
+var module = {exports: {}};
+</script>
+<script src="./_race_data.js"></script>
+<script>
+const races = module.exports;
+
+// 收集所有唯一省份：大陆省份按赛事数降序；港澳台/海外 统一排到最后
+const HKMT = ['香港', '澳门', '台湾', '海外'];
+const provinceCounts = {};
+races.forEach(r => { if (r.province) provinceCounts[r.province] = (provinceCounts[r.province] || 0) + 1; });
+const provinces = Object.keys(provinceCounts).sort((a, b) => {
+    const ah = HKMT.includes(a), bh = HKMT.includes(b);
+    if (ah !== bh) return ah ? 1 : -1;
+    if (provinceCounts[b] !== provinceCounts[a]) return provinceCounts[b] - provinceCounts[a];
+    return a.localeCompare(b, 'zh-CN');
+});
+provinces.unshift('全部省份');
+
+const provinceBtns = document.querySelector('.province-nav');
+provinceBtns.innerHTML = '';
+
+const allBtn = document.createElement('button');
+allBtn.className = 'province-btn active';
+allBtn.dataset.province = 'all';
+allBtn.textContent = '全部省份';
+provinceBtns.appendChild(allBtn);
+
+provinces.filter(p => p !== '全部省份').forEach(province => {
+    const btn = document.createElement('button');
+    btn.className = 'province-btn';
+    btn.dataset.province = province;
+    btn.textContent = province;
+    provinceBtns.appendChild(btn);
+});
+
+// 年份筛选：从数据里取所有年份，升序（全部年份 + 2026 + 2027 …）
+const years = [...new Set(races.map(r => (r.date || '').slice(0, 4)).filter(y => /^\d{4}$/.test(y)))].sort();
+const yearNav = document.querySelector('.year-nav');
+yearNav.innerHTML = '';
+const yearAll = document.createElement('button');
+yearAll.className = 'year-btn active';
+yearAll.dataset.year = 'all';
+yearAll.textContent = '全部年份';
+yearNav.appendChild(yearAll);
+years.forEach(y => {
+    const b = document.createElement('button');
+    b.className = 'year-btn';
+    b.dataset.year = y;
+    b.textContent = y;
+    yearNav.appendChild(b);
+});
+
+const monthNames = {
+    1: { name: "一月 January", icon: "❄️" },
+    2: { name: "二月 February", icon: "🧧" },
+    3: { name: "三月 March", icon: "🌱" },
+    4: { name: "四月 April", icon: "🌸" },
+    5: { name: "五月 May", icon: "🌿" },
+    6: { name: "六月 June", icon: "☀️" },
+    7: { name: "七月 July", icon: "🔥" },
+    8: { name: "八月 August", icon: "⛰️" },
+    9: { name: "九月 September", icon: "🍂" },
+    10: { name: "十月 October", icon: "🍁" },
+    11: { name: "十一月 November", icon: "🌫️" },
+    12: { name: "十二月 December", icon: "🎿" },
+};
+
+const today = new Date('2026-11-12');
+
+function formatDate(dateStr) {
+    const d = new Date(dateStr);
+    return `${d.getMonth()+1}月${d.getDate()}日`;
+}
+
+function getStatusFromRace(race) {
+    if (race.status === 'cancelled') return 'cancelled';
+    // 按「赛程区间」判断：今天落在 [date, endDate] 之内 → 进行中
+    const start = new Date(race.date);
+    const end = new Date(race.endDate || race.date);
+    if (today < start) return 'upcoming';   // 还没开始
+    if (today > end) return 'past';         // 已经结束
+    return 'open';                          // 包含今天 → 进行中（单日赛当天也算）
+}
+
+function renderRaces(filteredRaces) {
+    const container = document.getElementById('raceContainer');
+    container.innerHTML = '';
+
+    const grouped = {};
+    filteredRaces.forEach(race => {
+        const month = new Date(race.date).getMonth() + 1;
+        if (!grouped[month]) grouped[month] = [];
+        grouped[month].push(race);
+    });
+
+    const sortedMonths = Object.keys(grouped).map(Number).sort((a,b) => a - b);
+
+    if (sortedMonths.length === 0) {
+        document.getElementById('noResults').style.display = 'block';
+        return;
+    }
+    document.getElementById('noResults').style.display = 'none';
+
+    sortedMonths.forEach(month => {
+        const section = document.createElement('div');
+        section.className = 'month-section';
+
+        const mi = monthNames[month];
+        section.innerHTML = `
+            <div class="month-header">
+                <span class="month-icon">${mi.icon}</span>
+                <span class="month-title">${mi.name}</span>
+                <span class="month-count">${grouped[month].length} 场</span>
+            </div>
+        `;
+
+        const grid = document.createElement('div');
+        grid.className = 'race-grid';
+
+        grouped[month].sort((a,b) => new Date(a.date) - new Date(b.date)).forEach(race => {
+            const status = getStatusFromRace(race);
+            const card = document.createElement('div');
+            card.className = `race-card ${status === 'past' ? 'past' : ''} ${status === 'cancelled' ? 'cancelled' : ''}`;
+
+            let dateText = formatDate(race.date);
+            if (race.endDate) {
+                dateText += ` - ${formatDate(race.endDate)}`;
+            }
+
+            let tagsHTML = '';
+            if (race.tags.includes('utmb')) tagsHTML += '<span class="tag tag-utmb">UTMB</span>';
+            if (race.tags.includes('torx')) tagsHTML += '<span class="tag tag-torx">TORX</span>';
+            if (race.tags.includes('skyrunning')) tagsHTML += '<span class="tag tag-skyrunning">Skyrunning</span>';
+            if (race.tags.includes('golden')) tagsHTML += '<span class="tag tag-golden">黄金联赛</span>';
+            if (race.tags.includes('itra')) tagsHTML += '<span class="tag tag-itra">ITRA</span>';
+
+            let statusTagHTML = '';
+            if (status === 'past') {
+                statusTagHTML = '<span class="tag tag-status-done">已结束</span>';
+            } else if (status === 'cancelled') {
+                statusTagHTML = '<span class="tag tag-status-cancelled">已取消</span>';
+            } else if (status === 'upcoming') {
+                statusTagHTML = '<span class="tag tag-status-upcoming">未开始</span>';
+            } else if (status === 'open') {
+                statusTagHTML = '<span class="tag tag-status-open">进行中</span>';
+            } else {
+                statusTagHTML = '<span class="tag tag-status-closed">已关闭</span>';
+            }
+
+            let distHTML = '';
+            if (race.distances && race.distances.length) {
+                // 按距离降序排序（100K → 50K → 30K → ...）
+                const sortedDistances = [...race.distances].sort((a, b) => {
+                    const av = parseInt(typeof a === 'object' ? a.d : a) || 0;
+                    const bv = parseInt(typeof b === 'object' ? b.d : b) || 0;
+                    return bv - av;
+                });
+                const distItems = sortedDistances.map(d => {
+                    if (typeof d === 'object') {
+                        const parts = [];
+                        if (d.d) parts.push(`🏃${d.d}`);
+                        if (d.climb) parts.push(`⛰️${d.climb}`);
+                        if (d.time) parts.push(`⏱️${d.time}`);
+                        return `<div class="dist-item">${parts.join(' ')}</div>`;
+                    }
+                    return `<div class="dist-item">🏃${d}</div>`;
+                }).join('');
+                distHTML = `<div class="race-meta-item dist-list"><span class="icon">📏</span><div class="dist-col">${distItems}</div></div>`;
+            }
+
+            let linkHTML = '';
+            if (race.link) {
+                linkHTML = `<a href="${race.link}" target="_blank" rel="noopener" style="display:inline-block;margin-top:8px;font-size:0.8rem;color:var(--red);text-decoration:none;font-weight:700;">查看详情 →</a>`;
+            }
+            let wechatHTML = '';
+            if (race.wechat) {
+                wechatHTML = `<div class="race-wechat"><span class="wechat-icon">💬</span>公众号：<span class="wechat-name">${race.wechat}</span></div>`;
+            }
+
+            // 报名截止（来自列表卡片；未过截止时间 → 报名中）
+            let regHTML = '';
+            if (race.regDeadline) {
+                const dl = new Date(race.regDeadline.replace(' ', 'T'));
+                if (!isNaN(dl)) {
+                    const open = dl >= today;
+                    const pad = n => String(n).padStart(2, '0');
+                    const dlText = `${dl.getMonth() + 1}月${dl.getDate()}日 ${pad(dl.getHours())}:${pad(dl.getMinutes())}`;
+                    regHTML = `<div class="race-meta-item"><span class="icon">📝</span> 报名截止：${dlText} `
+                        + `<span class="tag ${open ? 'tag-reg-open' : 'tag-reg-closed'}">${open ? '报名中' : '已截止'}</span></div>`;
+                }
+            }
+
+            card.innerHTML = `
+                ${status === 'past' ? '<span class="past-label">已结束</span>' : ''}
+                <span class="race-date-badge">${dateText}</span>
+                <div class="race-name">
+                    ${race.name}
+                    ${statusTagHTML}
+                </div>
+                <div class="race-meta">
+                    <div class="race-meta-item"><span class="icon">📍</span> ${race.province}·${race.city}</div>
+                    ${regHTML}
+                    ${distHTML}
+                </div>
+                <div class="race-tags">${tagsHTML}</div>
+                ${wechatHTML}
+                ${linkHTML}
+            `;
+
+            grid.appendChild(card);
+        });
+
+        section.appendChild(grid);
+        container.appendChild(section);
+    });
+}
+
+function updateStats() {
+    document.getElementById('totalCount').textContent = races.length;
+    const provincesSet = new Set(races.map(r => r.province));
+    document.getElementById('provinceCount').textContent = provincesSet.size;
+    // 状态计数：按「赛程区间」实时算（含今天＝进行中）
+    const byStatus = { upcoming: 0, open: 0, past: 0 };
+    races.forEach(r => {
+        const s = getStatusFromRace(r);
+        if (byStatus[s] !== undefined) byStatus[s]++;
+    });
+    document.getElementById('upcomingCount').textContent = byStatus.upcoming;
+    const cnt = (id, n) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = n;
+    };
+    cnt('cntUpcoming', byStatus.upcoming);
+    cnt('cntOpen', byStatus.open);
+    cnt('cntPast', byStatus.past);
+}
+
+function groupActive(group) {
+    const nav = document.querySelector(`.filter-nav[data-group="${group}"]`);
+    return [...nav.querySelectorAll('.filter-btn.active')].map(b => b.dataset.filter);
+}
+
+function applyFilters() {
+    const searchTerm = (document.getElementById('searchInput').value || '').toLowerCase().trim();
+    // 状态行：单选，值 ∈ {all, upcoming, past}
+    const statusVal = groupActive('status')[0] || 'all';
+    // 标签行：多选，"全部" 时视为无标签限制
+    const tagSel = groupActive('tag').filter(f => f !== 'all');
+    // 距离行：多选，"全部距离" 时视为无距离限制
+    const distSel = groupActive('dist').filter(f => f !== 'all');
+    const activeYear = document.querySelector('.year-btn.active').dataset.year;
+    const activeMonth = document.querySelector('.month-btn.active').dataset.month;
+    const activeProvince = document.querySelector('.province-btn.active').dataset.province;
+
+    let filtered = races.filter(race => {
+        const name = (race.name || '').toLowerCase();
+        const province = (race.province || '').toLowerCase();
+        const city = (race.city || '').toLowerCase();
+        const dists = race.distances || [];
+        const tags = race.tags || [];
+        const distStr = dists.map(d => (typeof d === 'object' ? d.d : d)).join(' ').toLowerCase();
+
+        if (searchTerm &&
+            !(name.includes(searchTerm) || province.includes(searchTerm) ||
+              city.includes(searchTerm) || distStr.includes(searchTerm))) {
+            return false;
+        }
+
+        if (statusVal !== 'all' && getStatusFromRace(race) !== statusVal) return false;
+
+        if (tagSel.length) {
+            const ok = tagSel.some(f => tags.includes(f));
+            if (!ok) return false;
+        }
+        if (distSel.length) {
+            const km = dists.map(d => parseInt(typeof d === 'object' ? d.d : d) || 0);
+            const ok = distSel.some(f => {
+                const min = f === '168k' ? 168 : f === '100k' ? 100 : 50;
+                return km.some(v => v >= min);
+            });
+            if (!ok) return false;
+        }
+        return true;
+    });
+
+    if (activeYear !== 'all') {
+        filtered = filtered.filter(race => (race.date || '').startsWith(activeYear));
+    }
+
+    if (activeMonth !== 'all') {
+        const m = parseInt(activeMonth);
+        filtered = filtered.filter(race => (new Date(race.date).getMonth() + 1) === m);
+    }
+
+    if (activeProvince !== 'all') {
+        filtered = filtered.filter(race => race.province === activeProvince);
+    }
+
+    renderRaces(filtered);
+    if (typeof updateFilterBadge === 'function') updateFilterBadge();
+}
+
+const searchInput = document.getElementById('searchInput');
+searchInput.addEventListener('input', applyFilters);
+searchInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); applyFilters(); }
+});
+
+// 每行独立：状态行单选，标签行多选；每行都有“全部”，选“全部”即该行只保留全部
+document.querySelectorAll('.filter-nav').forEach(nav => {
+    const single = nav.dataset.group === 'status';
+    const allBtn = nav.querySelector('.filter-btn[data-filter="all"]');
+    nav.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.addEventListener('click', function () {
+            const f = this.dataset.filter;
+            if (single) {
+                // 单选：清掉本行其他，只留自己
+                nav.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+            } else if (f === 'all') {
+                nav.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+            } else {
+                if (allBtn) allBtn.classList.remove('active');
+                this.classList.toggle('active');
+                // 一个标签都没选 → 回到“全部”
+                if (!nav.querySelector('.filter-btn.active') && allBtn) allBtn.classList.add('active');
+            }
+            applyFilters();
+        });
+    });
+});
+
+document.querySelectorAll('.year-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+        document.querySelectorAll('.year-btn').forEach(b => b.classList.remove('active'));
+        this.classList.add('active');
+        applyFilters();
+    });
+});
+
+document.querySelectorAll('.month-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+        document.querySelectorAll('.month-btn').forEach(b => b.classList.remove('active'));
+        this.classList.add('active');
+        applyFilters();
+    });
+});
+
+document.querySelectorAll('.province-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+        document.querySelectorAll('.province-btn').forEach(b => b.classList.remove('active'));
+        this.classList.add('active');
+        applyFilters();
+    });
+});
+
+// ===== 筛选面板折叠 =====
+const filterToggle = document.getElementById('filterToggle');
+const filterPanel = document.getElementById('filterPanel');
+const ftState = document.getElementById('ftState');
+const ftArrow = document.getElementById('ftArrow');
+
+function activeFilterCount() {
+    let n = 0;
+    const st = document.querySelector('.filter-nav[data-group="status"] .filter-btn.active');
+    if (st && st.dataset.filter !== 'all') n++;
+    n += [...document.querySelectorAll('.filter-nav[data-group="tag"] .filter-btn.active')]
+        .filter(b => b.dataset.filter !== 'all').length;
+    n += [...document.querySelectorAll('.filter-nav[data-group="dist"] .filter-btn.active')]
+        .filter(b => b.dataset.filter !== 'all').length;
+    const yb = document.querySelector('.year-btn.active');
+    if (yb && yb.dataset.year !== 'all') n++;
+    const mb = document.querySelector('.month-btn.active');
+    if (mb && mb.dataset.month !== 'all') n++;
+    const pb = document.querySelector('.province-btn.active');
+    if (pb && pb.dataset.province !== 'all') n++;
+    return n;
+}
+
+function updateFilterBadge() {
+    const n = activeFilterCount();
+    const collapsed = filterPanel.classList.contains('collapsed');
+    if (collapsed) {
+        ftState.textContent = n ? `${n} 项筛选生效 · 点此展开` : '已收起 · 点此展开';
+    } else {
+        ftState.textContent = n ? `${n} 项筛选生效` : '';
+    }
+}
+
+function setFilterOpen(open) {
+    filterPanel.classList.toggle('collapsed', !open);
+    filterToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    ftArrow.textContent = open ? '▴' : '▾';
+    updateFilterBadge();
+    try { localStorage.setItem('filterOpen', open ? '1' : '0'); } catch (e) {}
+}
+
+filterToggle.addEventListener('click', function () {
+    setFilterOpen(filterPanel.classList.contains('collapsed'));
+});
+
+// 初始：恢复上次状态，默认展开（保持原样）
+let _initOpen = true;
+try { _initOpen = localStorage.getItem('filterOpen') !== '0'; } catch (e) {}
+setFilterOpen(_initOpen);
+
+updateStats();
+applyFilters();
+</script>
+
+<button id="backToTop" title="返回顶部">↑</button>
+
+<script>
+var btn = document.getElementById('backToTop');
+if (btn) {
+    btn.addEventListener('click', function() {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+}
+
+// 浏览量：累计 + 当日（当日按北京时间取 key）。只统计线上访问，
+// file:// 打开本地预览时不计数，避免污染；服务不可用则整行隐藏。
+(function () {
+    if (!/^https?:$/.test(location.protocol)) return;
+    var box = document.getElementById('visitStats');
+    if (!box) return;
+    var NS = 'nikiwang92-trailrun-calendar';
+    var day = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Shanghai' });
+    var hit = function (key) {
+        return fetch('https://abacus.jasoncameron.dev/hit/' + NS + '/' + key)
+            .then(function (r) { return r.json(); })
+            .catch(function () { return null; });
+    };
+    Promise.all([hit('total'), hit('d-' + day)]).then(function (res) {
+        var total = res[0], today = res[1];
+        if (!total && !today) return;
+        var put = function (id, v) {
+            var el = document.getElementById(id);
+            if (el && v != null) el.textContent = Number(v).toLocaleString();
+        };
+        if (total) put('pvTotal', total.value);
+        if (today) put('pvToday', today.value);
+        box.hidden = false;
+    });
+})();
+</script>
+
+</body>
+</html>

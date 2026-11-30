@@ -4,6 +4,42 @@
 
 ---
 
+## 2026-11-30
+
+- **部署页换成「纸艺拼贴 · Paper Collage」（`index.html`）**：原页面备份到 `backup/index_paper_20261127/index_before_paper.html`（本地，不入库），`template/themes/theme_paper.html` 整份覆盖成 `index.html`（149 KB，`<style>` 内联，数据仍走 shim `<script src="_race_data.js">`）。视觉要点：暖奶油纸底 + 纤维噪点 + 剪纸分层拼贴；版头为「穿墙剪纸标题」——8 个独立剪纸字三层卡纸（白纸芯 + 两层错位断面），固定步长 1/240s 半隐式欧拉弹簧从 `translateZ(-22px)` 穿到 `+14px`，按纸面平面裁切实现遮挡；英文纸条用同一套撕口生成器（`torn()`）做撕纸 + 掀起 + 落纸；首屏场景为叠层 SVG（天空 / 远山 / 雪顶 / 松林 / 拱门 / 关节驱动的剪纸跑者 + `paperRun` 12s 横穿）；筛选侧栏 `position: sticky`，≤900px 单列。Playwright 实测 1334 张卡、12 个月份分组、无 JS 报错；筛选全部正确，390px 无横向滚动。
+- **`build_themes.py` 构建基准改为 `template/index_base.html`**：原来直接读 `index.html` 的 `<style>` 再替换主题 CSS，但 `index.html` 的样式现在就是某个主题，再套主题会叠两层。新增 `template/index_base.html` 作为骨架导出（不含设计语言，随 UI 结构变更手工同步），`build_themes.py` 只读它。产物仍是 `template/themes/theme_alpine.html`，与改动前逐字节一致（`diff` 0 行）。
+- **数据更新**：`run_all.py` 全量跑（zuicool 1007 / utmb 112 / torx 5 / skyrunning 164）→ `merge_all.py`（新增 57、改名 3、状态重算 84、报名截止 36、组别清理 3 场）→ `daily_update.js`。**1278 → 1334 场**（2026: 1225 / 2027: 109），组别 3308，海外 274，港澳台 7，数组空洞 0。注：CI 在 11-21～11-30 每夜已自行跑过一次合并，最终以 CI 产物为准，本地的两次抓取结果与其只差 4 场（2 场日期更正 + 2 场新增），已按 CI 版覆盖。
+
+---
+
+## 2026-11-24
+
+- **首屏场景补齐（`alpine.css`）**：修复"太阳没有 / 像素分隔线没有 / 高山没有 / 草地只是一排绿点"。场景层现有 9 层 `background-image` 按 z 序叠：扫描线（`repeating-linear-gradient` 每 16px 一条 2px 亮线）→ 太阳（128×128 像素 SVG，`no-repeat`，`right 6% top 16px`）→ 三朵云（112×32，`no-repeat`，横向错开）→ 雪顶近山（256×96，`repeat-x`，`bottom 72px`）→ 远山（320×80，`repeat-x`，`bottom 84px`，压暗退景深）→ 草甸 + 松树（240×72，`repeat-x`，贴底）→ 天空 5 段硬边色带。`::before` 再加一行贴地草叶颗粒（64×8，`repeat-x`，`bottom 64px`），草甸不再是孤立的一排点。
+- **跑者整体重做（`alpine.css`）**：原来是 8×8 块拼的 56×64 四帧剪影，缩小后看不出是人。现改为 **16 列 × 22 行 × 5px = 80×110** 的正面跑姿，首帧 253 个 `box-shadow` 像素格：红头带 / 肤色脸 + 两只眼睛 / 蓝背心 + 白号码布 / 深色短裤 / 两条腿 / 白色跑鞋，外圈一整圈深色描边保证在任何背景上都有剪影；`pxStride` 两帧交替摆臂迈腿，桌面 `0.30s`、≤900px `0.64s`，位移仍由 `pxRun`（12s 线性）负责。锚点 `bottom: 175px`（移动 `153px`）——按"影子拼图挂在元素下方"算出实际底边 = hero 底 292px − 70px = 222px，正好压在草叶线（`bottom: 64px` + 8px 高 = 220px）上，不被 `.hero { overflow: hidden }` 裁掉。
+- **修复跑者第二帧不生效**：`@keyframes pxStride` 两个关键帧块的 `box-shadow` 像素列表最后一项**多留了逗号**（`75px 105px 0 #26180e,` 直接跟 `}`）。CSS 解析器遇到这个悬空逗号会整条声明作废，于是 `50%, 100%` 帧没有任何 `box-shadow`，两帧动画实际只有一帧（实测两次采样都是 253 格）。去掉末尾逗号后为 253 / 254 格交替，`getAnimations()` 逐帧采样可观测到两种 shadow（9233 / 9271 字符）。
+- **月份横幅实色**：`.month-header` 用不透明木色 `var(--bark)`（`rgb(138,90,51)`）+ `3px` 深木色描边 + `4px 4px 0` 硬投影，`position: sticky; top: 0; z-index: 60`。逐一探针 12 个月份，背景色全部是同一个不透明值，不存在半透明。
+- **赛事卡头部底色统一**：11 月之后"看起来透明"的根因是**已结束赛事用了另一套配色**——`.race-card.past .race-date-badge` 原为 `#6d5d47`（灰褐）+ `#efe3cd` 文字，与未开始卡片的 `var(--bark)` 木色并排出现，视觉上像是底色消失了。现已删除这条覆盖，1278 张卡片的日期栏全部统一为不透明的 `var(--bark)` = `rgb(138,90,51)` + 金色文字；已结束与未开始的区分改由卡片**外框与投影**（`#8a7a63`）承担。
+- **按钮描边补齐**：`.filter-btn / .year-btn / .month-btn / .province-btn` 统一 `2px solid var(--bark)` 完整矩形描边 + `border-radius: 0` + `2px 2px 0` 硬投影，四角闭合（像素风不留圆角缺口）；hover 变太阳金并位移 1px，active 下压清投影，选中态金底 + 深木色描边。
+- 验证：`build_themes.py` 重新生成 `template/themes/theme_alpine.html`（101.1 KB），`<script>` 与 `</style>` 之后内容逐字校验通过。
+
+---
+
+## 2026-11-19
+
+- **筛选栏重组（`index.html`）**：状态行首项「全部」→「全部状态」（`data-filter="all"` 不变，行为不动）；标签行首项「全部」→「全部赛事」；把 `168+ / 100K+ / 50+` 从标签行拆出成独立的**距离行**（`data-group="dist"`，首项「全部距离」，多选、与标签行并列叠加）；年份行与月份行首项分别改为「全部年份」「全部月份」。`applyFilters()` 改为 `tagSel`（标签，OR）与 `distSel`（距离阈值 168/100/50，OR）两个独立维度分别求交集；`activeFilterCount()` 与 `.province-nav` 的末尾无边框规则同步调整（原 `.filter-nav:last-of-type` 已不可靠）。
+- **主题构建脚本定稿（`scripts/build_themes.py`）**：只换 `index.html` 的 `<style>`（=`theme_css/base.css` + 主题 CSS），`body` 与所有内联 `<script>` 逐字保留，生成时强制校验。产物落在 `template/themes/`，数据路径相应退两级（`./_race_data.js` → `../../_race_data.js`）。`THEMES` 现为 `('alpine', '像素高山 · Pixel Alpine')` 一项；glass / clay / photo / collage 的 CSS 仅作历史留存，不再参与构建。
+- **像素主题终点拱门重做（`pixel.css`）**：拆成"门后(z1) / 门前(z3)"两层，跑者(z2) 从中间穿过。近端立柱三格宽（两格橄榄 + 一格金边）、贴地、实色并压在跑者前面；远端立柱同样三格宽但整体压暗为深棕/暗橄榄，退进景深。横梁 = 2 格红白棋盘 + 1 格金色顶沿，中段上拱一格、左半段压暗。梁底沿压在 78px，跑者头顶 70px —— **只留 8px 空隙**。`.stats-bar` 的 `z-index` 保持 `auto`（否则栅格子项自建层叠上下文会把两层拱门锁进同一层，遮挡关系失效）。≤900px 时两层一并隐藏。
+- **hero 头部压缩（`pixel.css`）**：`.hero` 内边距 `34/152px` → **`20px … 80px`**、`.stats-bar` 上外边距 22 → **14px**、`.stat-item` 内边距 `11px 18px 9px` → **`8px 16px 7px`**、`.hero p` 上外边距 20 → **12px**。1440px 下 hero 高 **383 → 340px**（1200px：373 → 330px）；副标题「TRAIL RUNNING EVENTS」底边距 hero 底 86px = 跑者头顶上方 **约 16px**，不再空一大截。900px 断点不动（265px）。随后再压缩一档：主标题字号 `clamp(2rem, 3.9vw, 3.2rem)` → **`clamp(1.75rem, 3.4vw, 2.8rem)`**，`.stats-bar` 上外边距 14 → **8px**（标题与统计块间距 14 → 8px），1440px hero 高 **340 → 320px**。再压一档：hero 内边距 `20/80px` → **`14/72px`**、`.stats-bar` 上外边距 8 → **6px**，1440px hero 高 **320 → 304px**（副标题距跑者头顶 16 → 8px）。
+- **新主题「像素高山 · Pixel Alpine」（`scripts/theme_css/alpine.css`，产物 `template/themes/theme_alpine.html`）**：按参考稿（像素海南：太阳 / 大海 / 沙地 / 椰子树）改编为高原场景——大海 → **远山 + 雪顶近山**，沙地 → **草甸**，椰子树 → **松树**，太阳保留。
+  - **场景**：全部是 `background-image` 里的 data-URI SVG（`shape-rendering='crispEdges'`，零渐变零模糊），按 z 序叠：天空 5 段硬边色带（`#3f95cf` → `#cfeaf8`）→ 太阳（no-repeat，右上）→ 三朵云（no-repeat）→ 远山（repeat-x）→ 近山（repeat-x，带雪顶）→ 草甸 + 松树（repeat-x，压最前）；`::before` 再贴一行贴地草丛颗粒。
+  - **保留**：跑者（`.hero::after`，`pxRun` 12s 线性横穿 + `pxStride` 逐帧）；正常与 `prefers-reduced-motion: reduce` 下均已验证可见。去掉前面领跑的吃豆人后，锚点改为贴左缘出发。（跑者形象已于 **2026-11-24** 整体重做，见该条。）
+  - **移除**：吃豆人（`.geo-deco.tri` 直接 `display:none`，HTML 不动）。
+  - **按钮**：米黄卡面 `#fffaf0` + 2px 木色描边 + `border-radius:0` + `2px 2px 0` 硬投影；`hover` 变太阳金并位移 1px，`active` 下压并清投影，选中态金底深棕边——对齐参考稿的按钮质感。
+  - **标题**：白字 + 木色 3px 八向描边 + `7px 7px 0` 硬投影；正文用 `::before` 重绘为「山地越野」阶梯两行（金橙 + 像素光标），副标题重绘为「TRAIL RUNNING EVENTS」。
+  - 验证：`build_themes.py` 脚本与 body 逐字校验通过（81.8 KB）；1440 / 1200 / 820 三档 hero 高 292 / 284 / 253 px，场景、标题、统计卡、筛选按钮、赛事卡均正常渲染。
+
+---
+
 ## 2026-11-12
 
 - **组别解析放宽「组别行」判据**：`_parse_lead_block` 原来要求行正文命中 `实际距离|累计爬升|累计上升|关门|限时|组别人数` 才算组别，导致「卓越组36KM（两日赛）：同时参加…12公里组+…24公里组」这类**正文只有赛制说明、距离只写在标签里**的组合组被整行丢掉。现在标签自身带「组/项目 + 距离」也算组别行。影响：黄埔知识城（81550）、山野小勇士（99229）从 `24K,13K,12K,8K,6K` 补全为 `36K,24K,13K,12K,8K,6K`。对 120 场未开赛赛事抽样回归，新判据独有的 5 行中 2 行是真 36K、3 行是首行导语误当 label 但组别无变化（old == new），无误报。
