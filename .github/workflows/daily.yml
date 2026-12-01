@@ -56,8 +56,9 @@ jobs:
       - name: Commit and push
         if: always()
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # 不用 github-actions[bot]：它会把仓库 Contributors 列表刷成机器人
+          git config user.name "Nikiwang92"
+          git config user.email "304613994@qq.com"
           git add -A
           if git diff --staged --quiet; then
             echo "No changes to commit"
