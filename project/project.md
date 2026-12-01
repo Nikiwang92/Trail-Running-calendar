@@ -360,10 +360,10 @@ Checkout → Node20 → Python3.11 → pip install -r requirements.txt
 → python crawlers/run_all.py    (continue-on-error)
 → python scripts/merge_all.py   (continue-on-error)
 → node daily_update.js
-→ git add -A && commit && push
+→ git add -A && commit && push（提交身份 Nikiwang92，不用 github-actions[bot]）
 → 提示网页地址（把 Pages URL 写进 Actions 的 notice + Job Summary，方便知道去哪看）
 ```
-`continue-on-error` 保证单平台失败不阻塞整条流水线；`timeout-minutes: 90`；`concurrency: daily-update` 防并发互踩。
+`continue-on-error` 保证单平台失败不阻塞整条流水线；`timeout-minutes: 90`；`concurrency: daily-update` 防并发互踩。提交身份固定为 `Nikiwang92 <304613994@qq.com>`——若用 bot 身份，GitHub 会把仓库 Contributors 列表刷满机器人头像。
 
 ### 每天不需要人工做的事
 - 不用手动触发 / 不用手填数据 / 不用手动改日期（`const today` 自动）

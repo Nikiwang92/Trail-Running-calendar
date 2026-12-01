@@ -4,6 +4,14 @@
 
 ---
 
+## 2026-12-01
+
+- **README 预览图换成纸艺版**：`docs/preview.png` 用新 `index.html` 重截（1416×1012 @2x = 2832×2024，256 色调色板压缩到 1.4 MB，旧图 273 KB 但内容是旧设计）。中英文 README 的预览图指向同一文件，无需改动。
+- **README 数据规模同步到实际**：徽章 `1100+` → `1300+`；规模表 **1124 → 1334 场**（2026: 1225 / 2027: 109）、港澳台 6 → 7、海外 233 → 274、组别 2779 → 3308（爬升 1449 → 1841 / 关门 876 → 1282）；来源表 最酷 841 → 1013、Skyrunning 136 → 164、UTMB 93 → 106（TORX 仍 5 场）。中英文两份都改。
+- **仓库贡献者列表去掉 claude 与 github-actions[bot]**：GitHub 的 Contributors 来自提交历史而非 README，故用 `git filter-branch` 重写全部 126 个提交——作者/提交者统一改为 `Nikiwang92 <304613994@qq.com>`，并删掉 7 条 `Co-Authored-By: Claude` 尾注；随后 `push --force-with-lease` 覆盖 main（重写前用 `git bundle` + `.git` 目录整份备份到 `%TEMP%`）。`daily.yml` 的 CI 提交身份同步改为 Nikiwang92，今后不再产生 bot 提交。注意：所有 commit SHA 已变化，旧克隆需重新拉取。
+
+---
+
 ## 2026-11-30
 
 - **部署页换成「纸艺拼贴 · Paper Collage」（`index.html`）**：原页面备份到 `backup/index_paper_20261127/index_before_paper.html`（本地，不入库），`template/themes/theme_paper.html` 整份覆盖成 `index.html`（149 KB，`<style>` 内联，数据仍走 shim `<script src="_race_data.js">`）。视觉要点：暖奶油纸底 + 纤维噪点 + 剪纸分层拼贴；版头为「穿墙剪纸标题」——8 个独立剪纸字三层卡纸（白纸芯 + 两层错位断面），固定步长 1/240s 半隐式欧拉弹簧从 `translateZ(-22px)` 穿到 `+14px`，按纸面平面裁切实现遮挡；英文纸条用同一套撕口生成器（`torn()`）做撕纸 + 掀起 + 落纸；首屏场景为叠层 SVG（天空 / 远山 / 雪顶 / 松林 / 拱门 / 关节驱动的剪纸跑者 + `paperRun` 12s 横穿）；筛选侧栏 `position: sticky`，≤900px 单列。Playwright 实测 1334 张卡、12 个月份分组、无 JS 报错；筛选全部正确，390px 无横向滚动。
