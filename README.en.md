@@ -7,7 +7,7 @@ A **daily auto-updating** calendar of trail running races — crawled from multi
 [![Auto-update](https://img.shields.io/badge/auto--update-daily%2003%3A00%20CST-2ea44f?style=flat-square)](https://github.com/Nikiwang92/Trail-Running-calendar/actions)
 [![Sources](https://img.shields.io/badge/sources-zuicool%20%7C%20UTMB%20%7C%20TORX%20%7C%20Skyrunning-1f6feb?style=flat-square)](#-data-sources)
 [![Frontend](https://img.shields.io/badge/frontend-zero%20deps%20%7C%20zero%20build-orange?style=flat-square)](#-tech-stack)
-[![Races](https://img.shields.io/badge/races-1100%2B-d02020?style=flat-square)](#-scale)
+[![Races](https://img.shields.io/badge/races-1300%2B-d02020?style=flat-square)](#-scale)
 
 [**🌐 Live site**](https://nikiwang92.github.io/Trail-Running-calendar/) &nbsp;·&nbsp;
 [**📖 Project docs**](./project/project.md) &nbsp;·&nbsp;
@@ -44,9 +44,9 @@ A **daily auto-updating** calendar of trail running races — crawled from multi
 
 | Metric | Value |
 |---|---|
-| Races | **1,124** (2026: 1,085 / 2027: 39) |
-| Regions | 33 provinces & regions (6 in HK/Macau/Taiwan, 233 overseas) |
-| Categories | 2,779 (1,449 with elevation gain, 876 with cut-off time) |
+| Races | **1,334** (2026: 1,225 / 2027: 109) |
+| Regions | 33 provinces & regions (7 in HK/Macau/Taiwan, 274 overseas) |
+| Categories | 3,308 (1,841 with elevation gain, 1,282 with cut-off time) |
 
 > Numbers refresh daily — shown here for reference only.
 
@@ -56,9 +56,9 @@ A **daily auto-updating** calendar of trail running races — crawled from multi
 
 | Platform | Races | Notes |
 |---|---|---|
-| [Zuicool](https://zuicool.com) | 841 | Primary source, mainland China |
-| [Skyrunning / ISF](https://www.skyrunning.com/calendar/) | 136 | Official calendar of the International Skyrunning Federation |
-| [UTMB World Series](https://live.utmb.world/zh-Hans/calendar) | 93 | Official API, both 2026 & 2027 editions, 33 countries |
+| [Zuicool](https://zuicool.com) | 1,013 | Primary source, mainland China |
+| [Skyrunning / ISF](https://www.skyrunning.com/calendar/) | 164 | Official calendar of the International Skyrunning Federation |
+| [UTMB World Series](https://live.utmb.world/zh-Hans/calendar) | 106 | Official API, both 2026 & 2027 editions, 33 countries |
 | [TORX®](https://www.torxtrail.com/) | 5 | Aosta Valley series, Italy (Tor des Géants etc.) |
 
 All data comes from public pages and is for reference only — **always check the official race announcement**.

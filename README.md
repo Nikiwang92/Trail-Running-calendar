@@ -7,7 +7,7 @@
 [![自动更新](https://img.shields.io/badge/自动更新-每日%2003%3A00-2ea44f?style=flat-square)](https://github.com/Nikiwang92/Trail-Running-calendar/actions)
 [![数据源](https://img.shields.io/badge/数据源-最酷%20%7C%20UTMB%20%7C%20TORX%20%7C%20Skyrunning-1f6feb?style=flat-square)](#-数据来源)
 [![前端](https://img.shields.io/badge/前端-零依赖%20零构建-orange?style=flat-square)](#-技术栈)
-[![赛事](https://img.shields.io/badge/收录-1100%2B%20场-d02020?style=flat-square)](#-数据规模)
+[![赛事](https://img.shields.io/badge/收录-1300%2B%20场-d02020?style=flat-square)](#-数据规模)
 
 [**🌐 在线访问**](https://nikiwang92.github.io/Trail-Running-calendar/) &nbsp;·&nbsp;
 [**📖 项目文档**](./project/project.md) &nbsp;·&nbsp;
@@ -44,9 +44,9 @@
 
 | 指标 | 数值 |
 |---|---|
-| 赛事总数 | **1124 场**（2026: 1085 / 2027: 39）|
-| 覆盖地区 | 33 个省市自治区（含港澳台 6 场、海外 233 场）|
-| 官方组别 | 2779 个（其中 1449 个带累计爬升、876 个带关门时长）|
+| 赛事总数 | **1334 场**（2026: 1225 / 2027: 109）|
+| 覆盖地区 | 33 个省市自治区（含港澳台 7 场、海外 274 场）|
+| 官方组别 | 3308 个（其中 1841 个带累计爬升、1282 个带关门时长）|
 
 > 数字每日自动刷新，这里仅作参考。
 
@@ -56,9 +56,9 @@
 
 | 平台 | 覆盖 | 说明 |
 |---|---|---|
-| [最酷 zuicool](https://zuicool.com) | 841 场 | 主力来源，中国大陆赛事 |
-| [Skyrunning / ISF](https://www.skyrunning.com/calendar/) | 136 场 | 国际天空跑联合会官方日历 |
-| [UTMB World Series](https://live.utmb.world/zh-Hans/calendar) | 93 场 | 官方 API，含 2026 / 2027 两届、33 国 |
+| [最酷 zuicool](https://zuicool.com) | 1013 场 | 主力来源，中国大陆赛事 |
+| [Skyrunning / ISF](https://www.skyrunning.com/calendar/) | 164 场 | 国际天空跑联合会官方日历 |
+| [UTMB World Series](https://live.utmb.world/zh-Hans/calendar) | 106 场 | 官方 API，含 2026 / 2027 两届、33 国 |
 | [TORX®](https://www.torxtrail.com/) | 5 场 | 意大利奥斯塔谷系列（巨人之旅等）|
 
 数据均来自各平台公开页面，仅供参考，**请以赛事官方公告为准**。
