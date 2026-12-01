@@ -1,0 +1,4 @@
+# 把历史里所有作者/提交者统一指向本人，兼容 GitHub 的 .mailmap 解析
+Nikiwang92 <304613994@qq.com> <41898282+github-actions[bot]@users.noreply.github.com>
+Nikiwang92 <304613994@qq.com> <noreply@github.com>
+Nikiwang92 <304613994@qq.com>
