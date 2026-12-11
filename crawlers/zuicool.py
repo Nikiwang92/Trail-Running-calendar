@@ -12,7 +12,7 @@ from _lib.http import fetch, get_session
 from _lib.parse import parse_cn_date, parse_distance_km, parse_climb, parse_cutoff_hours
 from _lib.province import split_province_city
 from _lib.tags import infer_tags, tags_from_page
-from _lib.wechat import extract_wechat, is_valid_wechat
+from _lib.wechat import extract_wechat, extract_miniprogram
 
 BASE = 'https://zuicool.com'
 LIST_URL = BASE + '/events?type=trail-run&page={page}'
@@ -640,8 +640,7 @@ def parse_detail(html):
     province = split_province_city(city)[0] if city else ''
 
     wechat = extract_wechat(text)
-    if wechat and not is_valid_wechat(wechat):
-        wechat = None
+    miniprogram = extract_miniprogram(text)
     official = extract_official(text)
     return {
         'name': name or None,
@@ -655,6 +654,7 @@ def parse_detail(html):
         'dists_pending': pending_groups,
         'tags': tags_from_page(html, name),
         'wechat': wechat,
+        'miniprogram': miniprogram,
         'official': official,
         'page_title': _page_title(html),
         'raw_text': text[:500],
@@ -826,6 +826,7 @@ def crawl(full=False, today=None, max_pages=MAX_PAGES, min_date=MIN_DATE):
             'tags': info.get('tags') or (infer_tags(name) if rid in fetched else []),
             'link': it['url'],
             'wechat': info.get('wechat'),
+            'miniprogram': info.get('miniprogram'),
             'official': info.get('official'),
             'reg_deadline': it.get('reg_deadline'),
             'title_ok': _title_matches(info.get('page_title'), name),

@@ -681,6 +681,8 @@
             font-weight: 700;
         }
 
+        .race-miniprogram { margin-top: 4px; }
+
         .tag-status-done {
             background: var(--muted);
             color: var(--fg);
@@ -1254,9 +1256,14 @@ function renderRaces(filteredRaces) {
             if (race.link) {
                 linkHTML = `<a href="${race.link}" target="_blank" rel="noopener" style="display:inline-block;margin-top:8px;font-size:0.8rem;color:var(--red);text-decoration:none;font-weight:700;">查看详情 →</a>`;
             }
-            let wechatHTML = '';
+            const escHtml = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+            let contactHTML = '';
             if (race.wechat) {
-                wechatHTML = `<div class="race-wechat"><span class="wechat-icon">💬</span>公众号：<span class="wechat-name">${race.wechat}</span></div>`;
+                contactHTML += `<div class="race-wechat"><span class="wechat-icon">💬</span>公众号：<span class="wechat-name">${escHtml(race.wechat)}</span></div>`;
+            }
+            // 小程序只显示页面上明写的组织方小程序；抓不到就不显示（不用平台名兜底，避免给错答案）
+            if (race.miniprogram) {
+                contactHTML += `<div class="race-wechat race-miniprogram"><span class="wechat-icon">📱</span>小程序：<span class="wechat-name">${escHtml(race.miniprogram)}</span></div>`;
             }
 
             // 报名截止（来自列表卡片；未过截止时间 → 报名中）
@@ -1285,7 +1292,7 @@ function renderRaces(filteredRaces) {
                     ${distHTML}
                 </div>
                 <div class="race-tags">${tagsHTML}</div>
-                ${wechatHTML}
+                ${contactHTML}
                 ${linkHTML}
             `;
 

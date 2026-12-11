@@ -51,7 +51,8 @@ def parse_races_text(src):
         nm = _str_field('name')
         if nm:
             r['name'] = nm
-        for key in ('date', 'endDate', 'province', 'city', 'status', 'link', 'wechat', 'official', 'regDeadline'):
+        for key in ('date', 'endDate', 'province', 'city', 'status', 'link', 'wechat',
+                    'miniprogram', 'official', 'regDeadline'):
             v = _str_field(key)
             if v is not None:
                 r[key] = v
@@ -515,6 +516,8 @@ def serialize_new(r):
         parts.append(f"link:{json.dumps(r['link'], ensure_ascii=False)}")
     if r.get('wechat'):
         parts.append(f"wechat:{json.dumps(r['wechat'], ensure_ascii=False)}")
+    if r.get('miniprogram'):
+        parts.append(f"miniprogram:{json.dumps(r['miniprogram'], ensure_ascii=False)}")
     if r.get('official'):
         parts.append(f"official:{json.dumps(r['official'], ensure_ascii=False)}")
     if r.get('reg_deadline'):
@@ -1225,6 +1228,81 @@ def sync_torx_tags(existing, src):
     return new_src, changed
 
 
+def _set_str_field(raw, key, val):
+    """在单行赛事字面量里设置/删除字符串字段（保持字段顺序：替换原位，否则插到 link 之后）。"""
+    pat = re.compile(rf'{key}:"((?:[^"\\]|\\.)*)"')
+    m = pat.search(raw)
+    if not val:
+        if not m:
+            return raw
+        # 连同紧跟的一个分隔符一起删，避免留下 ", ," 或 ", }"
+        return re.sub(rf',\s*{key}:"((?:[^"\\]|\\.)*)"', '', raw, count=1) \
+            if re.search(rf',\s*{key}:"', raw) \
+            else re.sub(rf'{key}:"((?:[^"\\]|\\.)*)",\s*', '', raw, count=1)
+    lit = f'{key}:' + json.dumps(val, ensure_ascii=False)
+    if m:
+        return raw.replace(m.group(0), lit, 1)
+    # 新字段：优先插在 wechat 后，其次 link 后，最后 status 前
+    for anchor in ('wechat', 'link'):
+        am = re.search(rf'{anchor}:"((?:[^"\\]|\\.)*)"', raw)
+        if am:
+            return raw.replace(am.group(0), am.group(0) + ', ' + lit, 1)
+    return raw.replace('status:"', lit + ', status:"', 1)
+
+
+_WECHAT_JUNK = {'已截止', '已结束', '未开始', '即将开始', '点此报名', '我要报名',
+                '立即报名', '一键报名', '报名', '扫码', '点击', '关注'}
+
+
+def sync_contact(existing, crawled, src):
+    """同步「公众号 / 小程序」：
+      · 爬虫有新值 → 覆盖（修正历史上引号格式漏抓、把"已截止"按钮词当公众号等问题）
+      · 爬虫无值、库里有值 → 保留（详情页偶尔不再写，但旧值仍有效）
+      · 库里的值明显是按钮/状态噪声（如"已截止"）且爬虫无更好值 → 删除
+    仅 zuicool 来源参与（其他平台本来就没有这两个字段）。"""
+    by_key = {}
+    for plat, races in crawled.items():
+        if plat != 'zuicool':
+            continue
+        for r in races:
+            k = link_key(r.get('link', ''))
+            if k:
+                by_key[k] = r
+    new_src = src
+    changed = []
+    for e in existing:
+        cr = by_key.get(link_key(e.get('link', '')))
+        raw = e['_raw']
+        cur_wx = e.get('wechat') or ''
+        if cr is None:
+            # 已下架的历史赛事：爬虫不再覆盖，但库里的按钮/状态噪声值仍要清掉
+            if cur_wx in _WECHAT_JUNK:
+                new_raw = _set_str_field(raw, 'wechat', '')
+                if new_raw != raw:
+                    new_src = new_src.replace(raw, new_raw, 1)
+                    changed.append(f"{e['name'][:20]}: 删噪声公众号 {cur_wx}")
+            continue
+        new_raw = raw
+        new_wx = (cr.get('wechat') or '').strip()
+        # 增量跳过的赛事沿用上次输出，里面可能仍是旧解析器写进去的噪声值
+        if new_wx in _WECHAT_JUNK:
+            new_wx = ''
+        if new_wx and new_wx != cur_wx:
+            new_raw = _set_str_field(new_raw, 'wechat', new_wx)
+            changed.append(f"{e['name'][:20]}: 公众号→{new_wx}")
+        elif cur_wx in _WECHAT_JUNK:
+            new_raw = _set_str_field(new_raw, 'wechat', '')
+            changed.append(f"{e['name'][:20]}: 删噪声公众号 {cur_wx}")
+        cur_mp = e.get('miniprogram') or ''
+        new_mp = (cr.get('miniprogram') or '').strip()
+        if new_mp and new_mp != cur_mp:
+            new_raw = _set_str_field(new_raw, 'miniprogram', new_mp)
+            changed.append(f"{e['name'][:20]}: 小程序→{new_mp}")
+        if new_raw != raw:
+            new_src = new_src.replace(raw, new_raw, 1)
+    return new_src, changed
+
+
 def sync_reg_deadline(existing, crawled, src):
     """把列表卡片上的"报名截止"同步到已有条目（新增/更新/删除）。
     该字段来自列表卡片，不依赖详情页，因此每天都能拿到最新值。"""
@@ -1516,6 +1594,14 @@ def main():
     new_src, dl_fixed = sync_reg_deadline(existing, crawled, new_src)
     if dl_fixed:
         print(f'[merge] 同步报名截止 {dl_fixed} 场')
+
+    existing = _reparse()
+    # 1.35 同步「公众号 / 小程序」（修正历史漏抓 + 清按钮噪声）
+    new_src, contact_fixed = sync_contact(existing, crawled, new_src)
+    if contact_fixed:
+        print(f'[merge] 同步公众号/小程序 {len(contact_fixed)} 场')
+        for x in contact_fixed[:6]:
+            print(f'         {x}')
 
     existing = _reparse()
     # 1.5 补全已有赛事的 distances（climb/time）— 用 crawled 匹配更新

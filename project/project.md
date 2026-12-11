@@ -59,7 +59,7 @@
 [省份行]  全部省份 / 各省（港澳台/海外 排最后）                  单选
 ```
 
-**当前规模**：1334 场（2026:1225 / 2027:109）· 海外 274 · 港澳台 7 · 重复 0。
+**当前规模**：1355 场（2026:1229 / 2027:126）· 海外 274 · 港澳台 7 · 重复 0。
 
 ---
 
@@ -84,11 +84,12 @@ F:\RUN\
 │       ├── parse.py           # normalize_name / 中文日期归一 / 距离正则
 │       ├── province.py        # 省-市-县 映射（split_province_city）
 │       ├── tags.py            # tags 推断（infer_tags / tags_from_page）
-│       └── wechat.py          # 公众号抽取
+│       └── wechat.py          # 公众号 / 小程序抽取（extract_wechat / extract_miniprogram）
 ├── scripts/
 │   ├── merge_all.py           # ★ 合并层（核心，~720 行）
 │   ├── audit_location.py      # 体检：比对 _race_data.js 与 zuicool 列表卡片的 province
 │   ├── fix_tags.py            # 一次性：重算历史条目的 tags
+│   ├── backfill_wechat.py     # 一次性：为 zuicool 来源但 wechat 为空的条目补公众号（带页面标题闸门）
 │   ├── dedup_by_link.py       # 历史一次性脚本
 │   ├── build_themes.py        # ★ 主题构建：读 template/index_base.html 换 <style> → template/themes/
 │   └── theme_css/             # 主题样式源
@@ -130,14 +131,15 @@ F:\RUN\
   tags:["utmb"],                  // ∈ {utmb,golden,torx,skyrunning,itra,youth,training}
   status:"past"|"upcoming"|"cancelled",
   link:"https://zuicool.com/event/98816",   // 可选
-  wechat:"大境门古长城越野赛",               // 可选
+  wechat:"大境门古长城越野赛",               // 可选，公众号（详情页明写的名称）
+  miniprogram:"京东健康",                    // 可选，小程序（仅当页面明写组织方小程序时才有；抓不到就不显示，不拿平台名兜底）
   official:"dajingmen.utmb.world",           // 可选，官网域名（跨平台去重键）
   regDeadline:"2026-02-28 23:59" }          // 可选，报名截止（来自列表卡片）
 ```
 
 文件格式：`module.exports = [\n  { ... },\n  { ... }\n];`，每条**一行**，2 空格缩进。
 
-**当前规模**（会变，仅供参照）：1334 场，组别 3308 个（带爬升 1841 / 带关门 1282），33 省（含港澳台/海外）。
+**当前规模**（会变，仅供参照）：1355 场（2026:1229 / 2027:126），组别 3375 个（带爬升 1893 / 带关门 1337），33 省（含港澳台/海外），海外 274。
 
 ---
 
@@ -172,7 +174,7 @@ state 里见过、但列表指纹变了            → 抓详情
 到全量周期(FULL_REFRESH_DAYS=15)且尚未开赛 → 抓详情（兜底"详情页独有变化"）
 其余 / 已开赛结束                       → 跳过
 ```
-- 已开赛/结束的赛事**开赛 3 天内仍会重抓**（`STALE_DAYS=3`，赛前/赛中页面还在改组别与关门），超过才永久跳过（现 1334 场里已结束 1136 场，占 8.5 成，直接砍掉）
+- 已开赛/结束的赛事**开赛 3 天内仍会重抓**（`STALE_DAYS=3`，赛前/赛中页面还在改组别与关门），超过才永久跳过（现 1355 场里已结束 1160 场，占 8.5 成，直接砍掉）
 - 跳过的条目**沿用上一次 `zuicool.json` 的详情字段**（`_load_prev_output()`），保证输出是**完整快照**——否则 `official`/`wechat`/`distances` 会丢，导致合并层去重与 missing 判定失效
 - 状态存 `crawl/state.json`：`{last_full, races:{id:{fp, fetched}}}`
 - `--full` 参数可强制全量
@@ -234,6 +236,7 @@ DGW100：实际距离100km，累计爬升3959米，总关门时长25小时   ←
 | 1.26 | 同步名称 | `sync_name` | zuicool 列表名更长且（规范化后）包含现有名 → 更新（如「深圳100跑山赛」→「…暨TORX®中国站」）|
 | 1.27 | 补 TORX 标签 | `sync_torx_tags` | 名称含 TORX 的条目补 `torx` 标签（tag 只在新增时写入、zuicool 侧粘性，历史条目不会自动补）|
 | 1.3 | 同步报名截止 | `sync_reg_deadline` | 把列表卡片上的"报名截止"写入/更新到已有条目 |
+| 1.35 | 同步公众号/小程序 | `sync_contact` | 爬虫有新值 → 覆盖（修正历史引号格式漏抓、把"已截止"等按钮词误当公众号）；爬虫无值但库里有值 → 保留；库里的值是按钮/状态噪声且无更好值 → 删除（已下架的历史赛事也会清）。仅 zuicool 来源参与 |
 | 1.5 | 补全组别 | `merge_existing_distances` | 用官方组别更新已有条目，**按组别（距离）逐字段合并**：新有旧无→加、旧有新无→留、都有→用新的但缺的字段沿用旧的。只有 zuicool 允许覆盖。**闸门**：详情页标题与赛事名对不上（link 串了别的赛事）→ 整条跳过并打印出来 |
 | 2 | 检测取消 | `detect_missing` + `mark_cancelled` | 连续 **14 天**所有平台没抓到 → `status:"cancelled"`（不删条目），进度存 `crawl/MISSING_LOG.json`。**按"天"累加**（同日多次运行算 1 天）；**已过去的赛事**和**非 zuicool 来源**的赛事不参与统计 |
 | 3 | 新增赛事 | `detect_new` + `insert_new_races` | 追加到 `];` 之前；`serialize_new()` 序列化 |
@@ -300,7 +303,7 @@ CANCEL_THRESHOLD_DAYS = 14
   - **省份行**：全部省份 / 各省 —— 单选，大陆按赛事数降序，**港澳台/海外排最后**
   - 规则：每行首项是「全部…」；**行内**状态单选、标签/距离多选；**行间**叠加（与）；标签行与距离行是**两个独立维度**（`data-group="tag"` / `data-group="dist"`）
 - `getStatusFromRace()` 前端也判一次状态：优先返回 `cancelled`；其余按**赛程区间 `[date, endDate]`** 判定——**包含今天 → `进行中`（`open`）**，区间完全在今天之后 → `未开始`，完全在今天之前 → `已结束`。单日赛当天也算「进行中」
-- 卡片按月份分组，组别降序展示；卡片显示**报名截止**时间 + `报名中`/`已截止` 徽标（按 `today` 实时判断）
+- 卡片按月份分组，组别降序展示；卡片显示**报名截止**时间 + `报名中`/`已截止` 徽标（按 `today` 实时判断）；卡片底部「公众号：X」下方再列「小程序：Y」——小程序取数据的 `miniprogram` 字段，**只有页面明写组织方小程序时才显示，抓不到就不显示**（不拿「最酷马拉松报名」等平台名兜底，避免把不知道的答案显示成确定的）
 
 ### 主题构建 `scripts/build_themes.py`（可选，不影响日常流程）
 
@@ -446,7 +449,7 @@ cp backup/race_data/_race_data_20260911_100226.js _race_data.js   # 本地细粒
 - **`MISSING_LOG` 必须按"天"累加**：曾按"每次运行"累加，一天内反复跑 merge 把 days 刷到 14 → 36 场被误标 `cancelled`（靠 `data_backup/` 一键回滚救回）。改 `detect_missing` 时务必保留 `last_missing != today` 的判断。
 - **missing 统计只覆盖"未过去 + zuicool 来源"的赛事**：① 已结束的赛事会从 zuicool 列表自然下架，统计它们会导致 14 天后被误标 cancelled；② 非 zuicool 来源（官网/tsaigu/ninghai100 等）永远不会出现在 zuicool 列表里，统计它们会被永久误判为 missing。
 - **每次更新前会自动备份**：`backup/race_data/`（本地 7 份）+ `data_backup/`（入库 3 份）；出问题直接 `cp` 回滚。
-- **`_race_data.js` 是唯一数据源**：历史备份 `_race_data_v1.js` 已删除；现在以线上数据为准增量更新。当前 1334 场。
+- **`_race_data.js` 是唯一数据源**：历史备份 `_race_data_v1.js` 已删除；现在以线上数据为准增量更新。当前 1355 场。
 - **增量抓取依赖 `crawl/state.json`**：它必须随仓库提交，否则 CI 每次都会当成"首次"全量抓。若 state 丢失，删掉它重跑一次全量即可。
 - **增量跳过的条目必须沿用上次详情字段**（`_load_prev_output()`）：否则 `official` 丢失 → 合并层判不出"已认领官方站点" → utmb 英文重复会重新冒出来（踩过）。
 - **港澳台赛事**：zuicool 的**大陆列表里本来就有**（如香港100、香港狂野），但详情页地点常写成大陆报名点，导致 `province` 被误判。修正靠：① 卡片地点"中国香港…"优先；② `split_province_city` 仅当**以**港澳台开头才算（避免"炮台湾"误判）。

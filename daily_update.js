@@ -59,6 +59,7 @@ function serializeRace(race, indent) {
     parts.push(`status:${JSON.stringify(race.status)}`);
     if (race.link) parts.push(`link:${JSON.stringify(race.link)}`);
     if (race.wechat) parts.push(`wechat:${JSON.stringify(race.wechat)}`);
+    if (race.miniprogram) parts.push(`miniprogram:${JSON.stringify(race.miniprogram)}`);
     if (race.official) parts.push(`official:${JSON.stringify(race.official)}`);
     if (race.regDeadline) parts.push(`regDeadline:${JSON.stringify(race.regDeadline)}`);
     return `${indent}{ ${parts.join(', ')} }`;
