@@ -44,9 +44,9 @@ A **daily auto-updating** calendar of trail running races — crawled from multi
 
 | Metric | Value |
 |---|---|
-| Races | **1,355** (2026: 1,229 / 2027: 126) |
+| Races | **1,359** (2026: 1,229 / 2027: 130) |
 | Regions | 33 provinces & regions (7 in HK/Macau/Taiwan, 274 overseas) |
-| Categories | 3,375 (1,893 with elevation gain, 1,337 with cut-off time) |
+| Categories | 3,385 (1,906 with elevation gain, 1,350 with cut-off time) |
 
 > Numbers refresh daily — shown here for reference only.
 
@@ -56,7 +56,7 @@ A **daily auto-updating** calendar of trail running races — crawled from multi
 
 | Platform | Races | Notes |
 |---|---|---|
-| [Zuicool](https://zuicool.com) | 1,034 | Primary source, mainland China |
+| [Zuicool](https://zuicool.com) | 1,038 | Primary source, mainland China |
 | [Skyrunning / ISF](https://www.skyrunning.com/calendar/) | 164 | Official calendar of the International Skyrunning Federation |
 | [UTMB World Series](https://live.utmb.world/zh-Hans/calendar) | 106 | Official API, both 2026 & 2027 editions, 33 countries |
 | [TORX®](https://www.torxtrail.com/) | 5 | Aosta Valley series, Italy (Tor des Géants etc.) |

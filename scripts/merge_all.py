@@ -516,7 +516,8 @@ def serialize_new(r):
         parts.append(f"link:{json.dumps(r['link'], ensure_ascii=False)}")
     if r.get('wechat'):
         parts.append(f"wechat:{json.dumps(r['wechat'], ensure_ascii=False)}")
-    if r.get('miniprogram'):
+    mp = (r.get('miniprogram') or '').strip()
+    if mp and mp not in _MINIPROGRAM_JUNK:
         parts.append(f"miniprogram:{json.dumps(r['miniprogram'], ensure_ascii=False)}")
     if r.get('official'):
         parts.append(f"official:{json.dumps(r['official'], ensure_ascii=False)}")
@@ -1252,6 +1253,8 @@ def _set_str_field(raw, key, val):
 
 _WECHAT_JUNK = {'已截止', '已结束', '未开始', '即将开始', '点此报名', '我要报名',
                 '立即报名', '一键报名', '报名', '扫码', '点击', '关注'}
+# 平台自身的报名小程序不是组织方小程序（页面「报名渠道」里常写），历史版本误写过
+_MINIPROGRAM_JUNK = {'最酷马拉松报名', '最酷', '马拉松报名', '我要赛', '爱燃烧'}
 
 
 def sync_contact(existing, crawled, src):
@@ -1274,13 +1277,17 @@ def sync_contact(existing, crawled, src):
         cr = by_key.get(link_key(e.get('link', '')))
         raw = e['_raw']
         cur_wx = e.get('wechat') or ''
+        cur_mp0 = e.get('miniprogram') or ''
         if cr is None:
             # 已下架的历史赛事：爬虫不再覆盖，但库里的按钮/状态噪声值仍要清掉
+            junk_raw = raw
             if cur_wx in _WECHAT_JUNK:
-                new_raw = _set_str_field(raw, 'wechat', '')
-                if new_raw != raw:
-                    new_src = new_src.replace(raw, new_raw, 1)
-                    changed.append(f"{e['name'][:20]}: 删噪声公众号 {cur_wx}")
+                junk_raw = _set_str_field(junk_raw, 'wechat', '')
+            if cur_mp0 in _MINIPROGRAM_JUNK:
+                junk_raw = _set_str_field(junk_raw, 'miniprogram', '')
+            if junk_raw != raw:
+                new_src = new_src.replace(raw, junk_raw, 1)
+                changed.append(f"{e['name'][:20]}: 删噪声联系方式")
             continue
         new_raw = raw
         new_wx = (cr.get('wechat') or '').strip()
@@ -1295,9 +1302,15 @@ def sync_contact(existing, crawled, src):
             changed.append(f"{e['name'][:20]}: 删噪声公众号 {cur_wx}")
         cur_mp = e.get('miniprogram') or ''
         new_mp = (cr.get('miniprogram') or '').strip()
+        if new_mp in _MINIPROGRAM_JUNK:
+            new_mp = ''      # 增量跳过的条目沿用的是旧解析器产物（平台报名入口）
         if new_mp and new_mp != cur_mp:
             new_raw = _set_str_field(new_raw, 'miniprogram', new_mp)
             changed.append(f"{e['name'][:20]}: 小程序→{new_mp}")
+        elif cur_mp in _MINIPROGRAM_JUNK and cur_mp != new_mp:
+            # 历史版本把平台自身报名入口（'最酷马拉松报名'）写进了小程序字段，清掉
+            new_raw = _set_str_field(new_raw, 'miniprogram', '')
+            changed.append(f"{e['name'][:20]}: 删平台小程序 {cur_mp}")
         if new_raw != raw:
             new_src = new_src.replace(raw, new_raw, 1)
     return new_src, changed

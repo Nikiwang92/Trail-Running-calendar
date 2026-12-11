@@ -189,10 +189,12 @@ RE_LEAD_RANGE = re.compile(
 RE_LEAD_LOC = re.compile(r'(?:在\s*)+([一-龥]{2,12}(?:省|自治区)?[一-龥A-Za-z0-9·]{0,20}(?:市|州|盟|区)?[一-龥0-9A-Za-z·号]{0,24}?)\s*(?:开赛|开跑|举办|举行|启动|拉开|正式)')
 RE_LABEL_DIST = re.compile(r'(\d{1,3})\s*(?:KM|公里|K)', re.IGNORECASE)
 RE_LABEL_TAIL = re.compile(r'(\d{1,3})\s*K?\s*$')
+# 字母代码 + 距离的组别名：'MGU168' / 'RCE120' / 'THT55'（数字紧跟汉字，无单位）
+RE_LABEL_CODE = re.compile(r'^\s*[A-Za-z]{1,6}\s*-?\s*(\d{2,3})(?!\d)')
 RE_DEC = re.compile(r'(\d{1,3}(?:\.\d+)?)\s*(?:KM|公里|K|km)', re.I)
 # 正文距离：'实际距离34公里'、'徒步距离17KM'，或行首无标签的 '26公里'
 RE_BODY_DIST = re.compile(
-    r'(?:实际距离|赛道(?:总)?长|赛程|活动距离|徒步距离|比赛距离|赛事距离|路线距离|里程|距离)'
+    r'(?:实际距离|赛道(?:总)?长|全长|赛程|活动距离|徒步距离|比赛距离|赛事距离|路线距离|里程|距离)'
     r'\s*(?:约)?\s*(\d{1,3}(?:\.\d+)?)\s*(?:km|KM|Km|公里)'
     r'|^\s*(\d{1,3}(?:\.\d+)?)\s*(?:km|KM|Km|公里)', re.I)
 RE_GROUP_CLIMB = re.compile(r'(?:累计爬升|累计上升|爬升|上升)\s*[:：]?\s*(?:约)?\s*(\d+(?:[,，]\d{3})*)\s*(?:米|m|M)')
@@ -249,6 +251,9 @@ def _dist_from_label(label):
     vals = [int(m.group(1)) for m in RE_LABEL_DIST.finditer(label) if MIN_KM <= int(m.group(1)) <= MAX_KM]
     if vals:
         return vals[0]
+    mc = RE_LABEL_CODE.search(label)
+    if mc and MIN_KM <= int(mc.group(1)) <= MAX_KM:
+        return int(mc.group(1))
     m2 = RE_LABEL_TAIL.search(label)
     if m2 and MIN_KM <= int(m2.group(1)) <= MAX_KM:
         return int(m2.group(1))
@@ -320,8 +325,9 @@ def _dist_from_first_line(first):
 
 
 def _plausible(km, h):
-    """关门时长合理性闸门：0.4-40 小时，且配速落在 0.15-1.6 h/km。不满足一律丢弃。"""
-    if h is None or not (0.4 <= h <= 40):
+    """关门时长合理性闸门：0.4-72 小时，且配速落在 0.15-1.6 h/km。不满足一律丢弃。
+    上限放到 72h：168K/170K 这种百英里级赛事的关门常在 48 小时左右，40h 会误杀。"""
+    if h is None or not (0.4 <= h <= 72):
         return False
     if not km or km <= 0:
         return False
@@ -426,11 +432,12 @@ def _parse_lead_block(lead_text):
         # 组别行正文一般写着距离/爬升/关门；但"两日赛/组合组"这类
         # （'卓越组36KM（两日赛）：同时参加…12公里组+…24公里组'）正文只有赛制说明，
         # 距离只写在标签里 —— 标签自身带「组/项目 + 距离」也算组别行，否则整组被丢掉。
-        if not re.search(r'(实际距离|累计爬升|累计上升|关门|限时|组别人数)', detail) \
+        # 少数赛事标签是纯名称（'MGU168高黎贡超级山径'），距离只写正文「全长约170公里」。
+        if not re.search(r'(实际距离|全长|累计爬升|累计上升|关门|限时|组别人数)', detail) \
                 and not (km is not None and re.search(r'(组|项目)', label)):
             continue
         if km is None:
-            km = _body_dist(detail)          # 标签无距离（'揽胜组'）→ 用正文距离
+            km = _body_dist(detail)          # 标签无距离（'MGU168' / '揽胜组'）→ 用正文距离
         if km is None:
             continue
         item = {'d': f'{km}K'}
